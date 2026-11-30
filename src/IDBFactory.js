@@ -67,7 +67,7 @@ const hasNullOrigin = () => CFG.checkOrigin !== false && (getOrigin() === 'null'
  *   }
  * }}
  */
-const connectionQueue = {};
+const connectionQueue = Object.create(null);
 
 /**
  * @param {string} name
@@ -244,7 +244,7 @@ function triggerAnyVersionChangeAndBlockedEvents (openConnections, req, oldVersi
  *   }
  * }}
  */
-const websqlDBCache = {};
+const websqlDBCache = Object.create(null);
 
 /**
  * Tracks databases with a creation/upgrade currently in flight but not yet
@@ -555,7 +555,7 @@ IDBFactory.__createInstance = function () {
     function IDBFactory () {
         // @ts-expect-error It's ok
         this[Symbol.toStringTag] = 'IDBFactory';
-        this.__connections = {};
+        this.__connections = Object.create(null);
     }
     IDBFactory.prototype = IDBFactoryAlias.prototype;
 
@@ -1072,7 +1072,7 @@ IDBFactory.prototype.open = function (name /* , version */) {
                    before ever calling `openDB`. Kept as a safety net in case
                    that invariant ever changes. */
                 if (!(Object.hasOwn(websqlDBCache, name))) {
-                    websqlDBCache[name] = {};
+                    websqlDBCache[name] = Object.create(null);
                 }
                 /* c8 ignore stop -- see comment above */
                 websqlDBCache[name][version] = db;
@@ -1112,7 +1112,7 @@ IDBFactory.prototype.open = function (name /* , version */) {
         let latestCachedVersion;
         if (useDatabaseCache) {
             if (!Object.hasOwn(websqlDBCache, name)) {
-                websqlDBCache[name] = {};
+                websqlDBCache[name] = Object.create(null);
             }
             latestCachedVersion = getLatestCachedWebSQLVersion(name);
         }
@@ -1455,7 +1455,7 @@ IDBFactory.prototype.__forceClose = function (dbName, connIdx, msg) {
  * @returns {void}
  */
 IDBFactory.prototype.__setConnectionQueueOrigin = function (origin = getOrigin()) {
-    connectionQueue[origin] = {};
+    connectionQueue[origin] = Object.create(null);
 };
 
 IDBFactory.prototype[Symbol.toStringTag] = 'IDBFactoryPrototype';
