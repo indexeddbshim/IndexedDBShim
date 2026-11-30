@@ -444,4 +444,30 @@ describe('IDBFactory.deleteDatabase shim-internal edge cases', function () {
             };
         });
     });
+
+    describe('Object.prototype property names as database names', function () {
+        ['__proto__', 'constructor', 'toString'].forEach(function (name) {
+            it(`should open and delete a database named "${name}"`, function (done) {
+                const openReq = indexedDB.open(name, 1);
+                openReq.onerror = function (event) {
+                    done(event.target.error || new Error('open() failed'));
+                };
+                openReq.onsuccess = function () {
+                    const db = openReq.result;
+                    expect(db.name).to.equal(name);
+                    db.close();
+                    // Simulate deleting when no open connection entry is cached for `name`
+                    // (e.g. a fresh factory / process deleting an existing DB).
+                    delete indexedDB.__connections[name];
+                    const delReq = indexedDB.deleteDatabase(name);
+                    delReq.onerror = function (event) {
+                        done(event.target.error || new Error('deleteDatabase() failed'));
+                    };
+                    delReq.onsuccess = function () {
+                        done();
+                    };
+                };
+            });
+        });
+    });
 });
