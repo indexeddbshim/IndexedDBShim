@@ -136,7 +136,7 @@ function triggerAnyVersionChangeAndBlockedEvents (openConnections, req, oldVersi
      */
     const connectionIsClosed = (connection) => connection.__closePending;
     const connectionsClosed = () => openConnections.every((conn) => {
-        return connectionIsClosed(conn);
+        return connectionIsClosed(conn) && conn.__transactions.length === 0;
     });
     return openConnections.reduce(function (promises, entry) {
         if (connectionIsClosed(entry)) {
@@ -202,7 +202,7 @@ function triggerAnyVersionChangeAndBlockedEvents (openConnections, req, oldVersi
                 req.dispatchEvent(e); // No need to catch errors
                 if (!connectionsClosed()) {
                     openConnections.forEach((connection) => {
-                        if (!connectionIsClosed(connection)) {
+                        if (!connectionIsClosed(connection) || connection.__transactions.length > 0) {
                             // Several concurrently-blocked requests can each be
                             //   waiting on this same connection, so append
                             //   rather than overwrite -- see `IDBDatabase.close`.

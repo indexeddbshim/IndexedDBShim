@@ -224,6 +224,9 @@ IDBDatabase.prototype.close = function () {
         throw new TypeError('Illegal invocation');
     }
     this.__closePending = true;
+    if (this.__transactions.length) {
+        return;
+    }
     // Multiple, separately-issued `open`/`deleteDatabase` requests can each
     //   be waiting (concurrently) on this same connection to close -- e.g.
     //   when an earlier one is still "blocked" but has already let the
@@ -232,7 +235,6 @@ IDBDatabase.prototype.close = function () {
     this.__unblocking.forEach(function (/** @type {{check: () => void}} */ u) { u.check(); });
     /** @type {{check: () => void}[]} */
     this.__unblocking = [];
-    this.__transactions = [];
 };
 
 /**
@@ -327,11 +329,10 @@ IDBDatabase.prototype.throwIfUpgradeTransactionNull = function () {
  */
 IDBDatabase.prototype.__forceClose = function (msg) {
     const me = this;
-    // `close()` (below) resets `me.__transactions` to `[]`, so the
-    //   transactions to abort -- and the total count the completion check
-    //   below needs -- must be captured before calling it, not read back off
-    //   `me.__transactions` afterward.
-    const transactions = me.__transactions;
+    // Snapshot `me.__transactions` before aborting because each abort calls
+    //   `releaseFinishedTransaction`, which splices the transaction out of
+    //   `me.__transactions` and triggers `me.close()` once empty.
+    const transactions = [...me.__transactions];
     me.close();
 
     /**
