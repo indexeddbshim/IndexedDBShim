@@ -101,6 +101,9 @@ function releaseFinishedTransaction (tx) {
     if (pos !== -1) {
         tx.db.__transactions.splice(pos, 1);
     }
+    if (tx.db.__closePending) {
+        tx.db.close();
+    }
     tx.__transactionEndCallback = undefined;
     tx.__requests = [];
 }

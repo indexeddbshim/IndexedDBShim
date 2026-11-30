@@ -40,6 +40,43 @@ describe('IDBDatabase.close', function () {
         });
     });
 
+    it('should not unblock a pending deleteDatabase until active transactions finish', function (done) {
+        util.createDatabase('out-of-line-generated', function (err, db) {
+            if (err) {
+                expect(function () { throw err; }).to.not.throw(Error);
+                done();
+                return;
+            }
+            const events = [];
+            const tx = db.transaction('out-of-line-generated', 'readwrite');
+            tx.onerror = function (event) {
+                done(event.target.error);
+            };
+            const store = tx.objectStore('out-of-line-generated');
+            // Chain multiple requests so the transaction remains active across turns
+            // while deleteDatabase runs its blocked check.
+            const put1 = store.put({foo: 'bar'});
+            put1.onsuccess = function () {
+                store.put({foo: 'baz'});
+            };
+
+            db.close();
+
+            const del = env.indexedDB.deleteDatabase(db.name);
+            del.onerror = function (event) {
+                done(event.target.error || new Error('deleteDatabase failed'));
+            };
+            tx.oncomplete = function () {
+                events.push('tx-complete');
+            };
+            del.onsuccess = function () {
+                events.push('delete-success');
+                expect(events).to.deep.equal(['tx-complete', 'delete-success']);
+                done();
+            };
+        });
+    });
+
     it('should do nothing if the database is already closed', function (done) {
         util.createDatabase('out-of-line-generated', function (err, db) {
             if (err) {
