@@ -60,6 +60,7 @@ if (typeof process !== 'undefined' && process.env.npm_config_test) { // eslint-d
         'IDBObjectStore/issue334-nul-range-spec.js',
         'IDBObjectStore/openKeyCursor-spec.js',
         'IDBObjectStore/put-spec.js',
+        'IDBObjectStore/prototype-names-spec.js',
         'IDBObjectStore/getAll-direction-spec.js',
         'IDBRecord/getters-spec.js',
         'IDBRequest/getters-spec.js',

@@ -124,15 +124,12 @@ IDBObjectStore.__createInstance = function (storeProperties, transaction) {
         // autoInc is numeric (0/1) on WinPhone
         me.__autoIncrement = Boolean(storeProperties.autoInc);
 
-        me.__indexes = {};
-        me.__indexHandles = {};
+        me.__indexes = Object.create(null);
+        me.__indexHandles = Object.create(null);
         me.__indexNames = DOMStringList.__createInstance();
         const {indexList} = storeProperties;
-        for (const indexName in indexList) {
-            if (!Object.hasOwn(indexList, indexName)) {
-                continue;
-            }
-
+        const indexNames = Object.keys(indexList);
+        for (const indexName of indexNames) {
             const index = IDBIndex.__createInstance(me, indexList[indexName]);
             me.__indexes[index.name] = index;
             if (!index.__deleted) {
@@ -239,7 +236,7 @@ IDBObjectStore.__clone = function (store, transaction) {
         name: store.__currentName,
         keyPath: Array.isArray(store.keyPath) ? store.keyPath.slice() : store.keyPath,
         autoInc: store.autoIncrement,
-        indexList: {},
+        indexList: Object.create(null),
         idbdb: store.__idbdb,
         cursors: store.__cursors
     }, transaction);
@@ -625,7 +622,7 @@ IDBObjectStore.prototype.__insertData = function (tx, encoded, value, clonedKeyO
     // The `ConstraintError` to occur for `add` upon a duplicate will occur naturally in attempting an insert
     // We process the index information first as it will stored in the same table as the store
     /** @type {{[key: string]: string}} */
-    const paramMap = {};
+    const paramMap = Object.create(null);
     const indexPromises = Object.keys(
         // We do not iterate `indexNames` as those can be modified synchronously (e.g.,
         //   `deleteIndex` could, by its synchronous removal from `indexNames`, prevent

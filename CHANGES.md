@@ -5,6 +5,8 @@
 - fix: wait for active transactions to finish before unblocking after IDBDatabase.close() (@miantiao-me)
 - fix: when `close()` is called within `upgradeneeded`, wait for the upgrade transaction to finish before unblocking any pending `deleteDatabase`/`open` requests (previously they were unblocked immediately)
 - fix: only fire `blocked` when a connection has not yet been asked to close, rather than for close-pending connections whose transactions are merely finishing
+- fix: use null-prototype maps for `connectionQueue`, `__connections`, and `websqlDBCache` so that database names like `__proto__`, `constructor` and `toString` work (@miantiao-me)
+- fix: use null-prototype maps for internal store/index/handle lookups (`__objectStores`, `__indexes`, `__indexHandles`, `__storeHandles`, `paramMap`, `indexList`, `indexValues` and `__matchedKeys`) so that object store and index names like `__proto__`, `constructor` and `toString` work
 - test: check passing SQL errors from cursor read to error callback
 
 ## 19.0.8

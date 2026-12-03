@@ -5099,7 +5099,7 @@ IDBTransaction.__createInstance = function (db, storeNames, mode, durability = '
       });
     });
     defineListenerProperties(this, listeners$1);
-    me.__storeHandles = {};
+    me.__storeHandles = Object.create(null);
 
     // Kick off the transaction as soon as all synchronous code is done
     setTimeout(() => {
@@ -5701,7 +5701,7 @@ IDBTransaction.prototype.__executeRequests = function () {
         /* c8 ignore stop -- see comment above */
       } finally {
         activeTransactions.delete(me);
-        me.__storeHandles = {};
+        me.__storeHandles = Object.create(null);
         releaseFinishedTransaction(me);
       }
     }
@@ -6000,7 +6000,7 @@ IDBTransaction.prototype.__abortTransaction = function (err) {
       setTimeout(() => {
         me.__abortFinished = true;
         me.dispatchEvent(evt);
-        me.__storeHandles = {};
+        me.__storeHandles = Object.create(null);
         me.dispatchEvent(createEvent('__abort'));
         releaseFinishedTransaction(me);
       }, 0);
@@ -8126,7 +8126,7 @@ IDBIndex.__createIndex = function (store, index) {
     const columnExists = idx && idx.__deleted; // This check must occur here rather than earlier as properties may not have been set yet otherwise
 
     /** @type {{[key: string]: boolean}} */
-    let indexValues = {};
+    let indexValues = Object.create(null);
 
     /* c8 ignore start -- Defensive: SQL execution error, not reliably reproducible without mocking the SQL layer. */
     /**
@@ -8171,7 +8171,7 @@ IDBIndex.__createIndex = function (store, index) {
                 encode$1(indexKey.value, index.multiEntry);
                 if (index.unique) {
                   if (Object.hasOwn(indexValues, indexKeyStr)) {
-                    indexValues = {};
+                    indexValues = Object.create(null);
                     failure(createDOMException('ConstraintError', 'Duplicate values already exist within the store'));
                     return;
                   }
@@ -8187,7 +8187,7 @@ IDBIndex.__createIndex = function (store, index) {
             } else {
               delete index.__pendingCreate;
               delete indexHandle.__pendingCreate;
-              indexValues = {};
+              indexValues = Object.create(null);
               success(store);
             }
           }
@@ -8297,7 +8297,7 @@ IDBIndex.__deleteIndex = function (store, index) {
  */
 IDBIndex.__updateIndexList = function (store, tx, success, failure) {
   /** @type {IndexList} **/
-  const indexList = {};
+  const indexList = Object.create(null);
   for (let i = 0; i < store.indexNames.length; i++) {
     const idx = store.__indexes[store.indexNames[i]];
     indexList[idx.name] = {
@@ -8926,16 +8926,14 @@ IDBObjectStore.__createInstance = function (storeProperties, transaction) {
 
     // autoInc is numeric (0/1) on WinPhone
     me.__autoIncrement = Boolean(storeProperties.autoInc);
-    me.__indexes = {};
-    me.__indexHandles = {};
+    me.__indexes = Object.create(null);
+    me.__indexHandles = Object.create(null);
     me.__indexNames = DOMStringList.__createInstance();
     const {
       indexList
     } = storeProperties;
-    for (const indexName in indexList) {
-      if (!Object.hasOwn(indexList, indexName)) {
-        continue;
-      }
+    const indexNames = Object.keys(indexList);
+    for (const indexName of indexNames) {
       const index = IDBIndex.__createInstance(me, indexList[indexName]);
       me.__indexes[index.name] = index;
       if (!index.__deleted) {
@@ -9037,7 +9035,7 @@ IDBObjectStore.__clone = function (store, transaction) {
     name: store.__currentName,
     keyPath: Array.isArray(store.keyPath) ? store.keyPath.slice() : store.keyPath,
     autoInc: store.autoIncrement,
-    indexList: {},
+    indexList: Object.create(null),
     idbdb: store.__idbdb,
     cursors: store.__cursors
   }, transaction);
@@ -9389,7 +9387,7 @@ IDBObjectStore.prototype.__insertData = function (tx, encoded, value, clonedKeyO
   // The `ConstraintError` to occur for `add` upon a duplicate will occur naturally in attempting an insert
   // We process the index information first as it will stored in the same table as the store
   /** @type {{[key: string]: string}} */
-  const paramMap = {};
+  const paramMap = Object.create(null);
   const indexPromises = Object.keys(
   // We do not iterate `indexNames` as those can be modified synchronously (e.g.,
   //   `deleteIndex` could, by its synchronous removal from `indexNames`, prevent
@@ -10055,7 +10053,7 @@ const readonlyProperties$1 = ['name', 'version', 'objectStoreNames'];
  */
 function IDBDatabase() {
   this.__versionTransaction = null;
-  this.__objectStores = {};
+  this.__objectStores = Object.create(null);
   /** @type {import('./IDBTransaction.js').IDBTransactionFull[]} */
   this.__transactions = [];
   throw new TypeError('Illegal constructor');
@@ -10128,7 +10126,7 @@ IDBDatabase.__createInstance = function (db, name, oldVersion, version, storePro
     this.__transactions = [];
 
     /** @type {{[key: string]: IDBObjectStore}} */
-    this.__objectStores = {};
+    this.__objectStores = Object.create(null);
     this.__objectStoreNames = DOMStringList.__createInstance();
     const itemCopy = /** @type {IDBObjectStoreProperties} */{};
     for (let i = 0; i < storeProperties.rows.length; i++) {
@@ -10206,7 +10204,7 @@ IDBDatabase.prototype.createObjectStore = function (storeName /* , createOptions
     name: storeName,
     keyPath,
     autoInc,
-    indexList: {},
+    indexList: Object.create(null),
     idbdb: this
   };
   const store = IDBObjectStore.__createInstance(storeProperties, this.__versionTransaction);
@@ -10455,7 +10453,7 @@ const hasNullOrigin = () => CFG.checkOrigin !== false && getOrigin() === 'null';
  *   }
  * }}
  */
-const connectionQueue = {};
+const connectionQueue = Object.create(null);
 
 /**
  * @param {string} name
@@ -10643,7 +10641,7 @@ function triggerAnyVersionChangeAndBlockedEvents(openConnections, req, oldVersio
  *   }
  * }}
  */
-const websqlDBCache = {};
+const websqlDBCache = Object.create(null);
 
 /**
  * Tracks databases with a creation/upgrade currently in flight but not yet
@@ -10925,7 +10923,7 @@ IDBFactory.__createInstance = function () {
   function IDBFactory() {
     // @ts-expect-error It's ok
     this[Symbol.toStringTag] = 'IDBFactory';
-    this.__connections = {};
+    this.__connections = Object.create(null);
   }
   IDBFactory.prototype = IDBFactoryAlias.prototype;
 
@@ -11395,7 +11393,7 @@ IDBFactory.prototype.open = function (name /* , version */) {
            before ever calling `openDB`. Kept as a safety net in case
            that invariant ever changes. */
         if (!Object.hasOwn(websqlDBCache, name)) {
-          websqlDBCache[name] = {};
+          websqlDBCache[name] = Object.create(null);
         }
         /* c8 ignore stop -- see comment above */
         websqlDBCache[name][version] = db;
@@ -11432,7 +11430,7 @@ IDBFactory.prototype.open = function (name /* , version */) {
     let latestCachedVersion;
     if (useDatabaseCache) {
       if (!Object.hasOwn(websqlDBCache, name)) {
-        websqlDBCache[name] = {};
+        websqlDBCache[name] = Object.create(null);
       }
       latestCachedVersion = getLatestCachedWebSQLVersion(name);
     }
@@ -11781,7 +11779,7 @@ IDBFactory.prototype.__forceClose = function (dbName, connIdx, msg) {
  * @returns {void}
  */
 IDBFactory.prototype.__setConnectionQueueOrigin = function (origin = getOrigin()) {
-  connectionQueue[origin] = {};
+  connectionQueue[origin] = Object.create(null);
 };
 IDBFactory.prototype[Symbol.toStringTag] = 'IDBFactoryPrototype';
 
@@ -12516,7 +12514,7 @@ IDBCursor.prototype.__decode = function (rowItem, callback, error) {
   const me = this;
   if (me.__multiEntryIndex && me.__unique) {
     if (!me.__matchedKeys) {
-      me.__matchedKeys = {};
+      me.__matchedKeys = Object.create(null);
     }
     if (me.__matchedKeys[rowItem.matchingKey] === true) {
       callback(undefined, undefined, undefined);
