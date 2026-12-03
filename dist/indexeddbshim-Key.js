@@ -11,27 +11,21 @@
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
     return n;
   }
-  function _arrayWithHoles(r) {
-    if (Array.isArray(r)) return r;
-  }
-  function _arrayWithoutHoles(r) {
-    if (Array.isArray(r)) return _arrayLikeToArray(r);
-  }
-  function _createForOfIteratorHelper(r, e) {
-    var t = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
-    if (!t) {
-      if (Array.isArray(r) || (t = _unsupportedIterableToArray(r)) || e) {
-        t && (r = t);
-        var n = 0,
+  function _createForOfIteratorHelper(e, t) {
+    var n = "undefined" != typeof Symbol && e[Symbol.iterator] || e["@@iterator"];
+    if (!n) {
+      if (Array.isArray(e) || (n = _unsupportedIterableToArray(e)) || t) {
+        n && (e = n);
+        var o = 0,
           F = function () {};
         return {
           s: F,
           n: function () {
-            return n >= r.length ? {
+            return o >= e.length ? {
               done: true
             } : {
               done: false,
-              value: r[n++]
+              value: e[o++]
             };
           },
           e: function (r) {
@@ -42,54 +36,66 @@
       }
       throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
     }
-    var o,
-      a = true,
-      u = false;
+    var a,
+      u,
+      i = true;
     return {
       s: function () {
-        t = t.call(r);
+        n = n.call(e);
       },
       n: function () {
-        var r = t.next();
-        return a = r.done, r;
+        i = true;
+        var r = n.next();
+        return r.done ? {
+          done: true
+        } : {
+          value: r.value,
+          done: i = false
+        };
       },
       e: function (r) {
-        u = true, o = r;
+        a = true, u = r;
       },
       f: function () {
         try {
-          a || null == t.return || t.return();
+          i || null == n.return || n.return();
         } finally {
-          if (u) throw o;
+          if (a) throw u;
         }
       }
     };
   }
   function _iterableToArray(r) {
-    if ("undefined" != typeof Symbol && null != r[Symbol.iterator] || null != r["@@iterator"]) return Array.from(r);
+    var e = "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
+    if (Array.isArray(r) && (null == e || e === ("undefined" != typeof Symbol && [][Symbol.iterator]) || e === []["@@iterator"])) return r;
+    if (null != e) {
+      for (var t, o = [], a = e.call(r); !(t = a.next()).done;) o.push(t.value);
+      return o;
+    }
   }
-  function _iterableToArrayLimit(r, l) {
-    var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
-    if (null != t) {
-      var e,
+  function _iterableToArrayLimit(r, t) {
+    var e = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
+    if (Array.isArray(r) && (null == e || e === ("undefined" != typeof Symbol && [][Symbol.iterator]) || e === []["@@iterator"])) return r;
+    if (null != e) {
+      var l,
         n,
         i,
-        u,
-        a = [],
-        f = true,
-        o = false;
+        a,
+        u = [],
+        o = true,
+        f = false;
       try {
-        if (i = (t = t.call(r)).next, 0 === l) ; else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0);
+        if (i = (e = e.call(r)).next, 0 === t) ; else for (; !(o = (l = i.call(e)).done) && (u.push(l.value), u.length !== t); o = !0);
       } catch (r) {
-        o = true, n = r;
+        f = true, n = r;
       } finally {
         try {
-          if (!f && null != t.return && (u = t.return(), Object(u) !== u)) return;
+          if (!o && null != e.return && (a = e.return(), Object(a) !== a)) return;
         } finally {
-          if (o) throw n;
+          if (f) throw n;
         }
       }
-      return a;
+      return u;
     }
   }
   function _nonIterableRest() {
@@ -98,8 +104,8 @@
   function _nonIterableSpread() {
     throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
   }
-  function _slicedToArray(r, e) {
-    return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest();
+  function _slicedToArray(e, i) {
+    return _iterableToArrayLimit(e, i) || _unsupportedIterableToArray(e, i) || _nonIterableRest();
   }
   function _taggedTemplateLiteral(e, t) {
     return t || (t = e.slice(0)), Object.freeze(Object.defineProperties(e, {
@@ -108,8 +114,9 @@
       }
     }));
   }
-  function _toConsumableArray(r) {
-    return _arrayWithoutHoles(r) || _iterableToArray(r) || _unsupportedIterableToArray(r) || _nonIterableSpread();
+  function _toConsumableArray(t) {
+    var m = _iterableToArray(t);
+    return m === t ? _arrayLikeToArray(t) : m || _unsupportedIterableToArray(t) || _nonIterableSpread();
   }
   function _typeof(o) {
     "@babel/helpers - typeof";
@@ -120,11 +127,11 @@
       return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
     }, _typeof(o);
   }
-  function _unsupportedIterableToArray(r, a) {
-    if (r) {
-      if ("string" == typeof r) return _arrayLikeToArray(r, a);
-      var t = {}.toString.call(r).slice(8, -1);
-      return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0;
+  function _unsupportedIterableToArray(t, e) {
+    if (t) {
+      if ("string" == typeof t) return _arrayLikeToArray(t, e);
+      var o = {}.toString.call(t).slice(8, -1);
+      return "Object" === o && t.constructor && (o = t.constructor.name), "Map" === o || "Set" === o ? Array.from(t) : "Arguments" === o || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(o) ? _arrayLikeToArray(t, e) : void 0;
     }
   }
 
