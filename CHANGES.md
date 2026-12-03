@@ -7,6 +7,7 @@
 - fix: only fire `blocked` when a connection has not yet been asked to close, rather than for close-pending connections whose transactions are merely finishing
 - fix: use null-prototype maps for `connectionQueue`, `__connections`, and `websqlDBCache` so that database names like `__proto__`, `constructor` and `toString` work (@miantiao-me)
 - fix: use null-prototype maps for internal store/index/handle lookups (`__objectStores`, `__indexes`, `__indexHandles`, `__storeHandles`, `paramMap`, `indexList`, `indexValues` and `__matchedKeys`) so that object store and index names like `__proto__`, `constructor` and `toString` work
+- chore: Update typeson-registry, `@unicode/unicode-17.0.0` to `@unicode/unicode-18.0.0`, devDeps.
 - test: check passing SQL errors from cursor read to error callback
 
 ## 19.0.8

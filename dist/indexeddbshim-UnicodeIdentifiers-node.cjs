@@ -6396,7 +6396,7 @@ class Typeson {
       d = !("cyclic" in c) || c.cyclic,
       {
         encapsulateObserver: h,
-        encapsulateError: b
+        encapsulateError: g
       } = c,
       finish = e => {
         const t = Object.values(u);
@@ -6436,7 +6436,7 @@ class Typeson {
         });
       },
       _encapsulate = (e, t, a, i, l, m, d) => {
-        let g,
+        let b,
           v = {};
         const w = h ? function (r) {
             const n = d ?? i.type ?? getJSONType(t);
@@ -6458,9 +6458,9 @@ class Typeson {
                 value: _encapsulate(e, t[r], Boolean(a), i, l, m)
               };
             } catch (n) {
-              if (!b) throw n;
+              if (!g) throw n;
               const o = d ?? i.type ?? getJSONType(t),
-                a = b({
+                a = g({
                   keypath: e,
                   error: n,
                   parent: t,
@@ -6477,9 +6477,9 @@ class Typeson {
               throw n;
             }
           };
-        if (["string", "boolean", "number", "undefined"].includes(typeof t)) return void 0 === t || t === 1 / 0 || 0 === t || t === -1 / 0 || Number.isNaN(t) ? (g = i.replaced ? t : replace(e, t, i, l, false, m, w), g !== t && (v = {
-          replaced: g
-        })) : g = t, w && w(), g;
+        if (["string", "boolean", "number", "undefined"].includes(typeof t)) return void 0 === t || t === 1 / 0 || 0 === t || t === -1 / 0 || Number.isNaN(t) ? (b = i.replaced ? t : replace(e, t, i, l, false, m, w), b !== t && (v = {
+          replaced: b
+        })) : b = t, w && w(), b;
         if (null === t) return w && w(), t;
         if (a && t && "object" == typeof t && !i.iterateIn && !i.iterateUnsetNumeric) {
           const r = p.indexOf(t);
@@ -6489,17 +6489,17 @@ class Typeson {
           true === a && (p.push(t), f.push(e));
         }
         const O = isPlainObject(t),
-          A = o(t),
-          T = (O || A) && (!this.plainObjectReplacers.length || i.replaced) || i.iterateIn ? t : replace(e, t, i, l, O || A, null, w);
+          T = o(t),
+          A = (O || T) && (!this.plainObjectReplacers.length || i.replaced) || i.iterateIn ? t : replace(e, t, i, l, O || T, null, w);
         let S;
-        if (T !== t ? (g = T, v = {
-          replaced: T
-        }) : "" === e && hasConstructorOf(t, TypesonPromise) ? (l.push([e, t, a, i, void 0, void 0, i.type]), g = t) : A && "object" !== i.iterateIn || "array" === i.iterateIn ? (S = new Array(t.length), v = {
+        if (A !== t ? (b = A, v = {
+          replaced: A
+        }) : "" === e && hasConstructorOf(t, TypesonPromise) ? (l.push([e, t, a, i, void 0, void 0, i.type]), b = t) : T && "object" !== i.iterateIn || "array" === i.iterateIn ? (S = new Array(t.length), v = {
           clone: S
-        }) : !O && ("object" != typeof t || "toJSON" in t || hasConstructorOf(t, TypesonPromise) || hasConstructorOf(t, Promise) || hasConstructorOf(t, ArrayBuffer)) && "object" !== i.iterateIn ? g = t : (S = {}, i.addLength && (S.length = t.length), v = {
+        }) : !O && ("object" != typeof t || "toJSON" in t || hasConstructorOf(t, TypesonPromise) || hasConstructorOf(t, Promise) || hasConstructorOf(t, ArrayBuffer)) && "object" !== i.iterateIn ? b = t : (S = {}, i.addLength && (S.length = t.length), v = {
           clone: S
-        }), w && w(), c.iterateNone) return S ?? g;
-        if (!S) return g;
+        }), w && w(), c.iterateNone) return S ?? b;
+        if (!S) return b;
         if (i.iterateIn) {
           for (const r in t) {
             const o = {
@@ -6618,12 +6618,12 @@ class Typeson {
         }
         return t;
       },
-      g = _encapsulate("", e, d, t ?? {}, m);
+      b = _encapsulate("", e, d, t ?? {}, m);
     if (m.length) return l && c.throwOnBadSyncType ? (() => {
       throw new TypeError("Sync method requested but async result obtained");
-    })() : Promise.resolve(checkPromises(g, m)).then(finish);
+    })() : Promise.resolve(checkPromises(b, m)).then(finish);
     if (!l && c.throwOnBadSyncType) throw new TypeError("Async method requested but sync result obtained");
-    return l && c.stringification ? [finish(g)] : l ? finish(g) : Promise.resolve(finish(g));
+    return l && c.stringification ? [finish(b)] : l ? finish(b) : Promise.resolve(finish(b));
   }
   encapsulateSync(e, t, r) {
     return this.encapsulate(e, t, {
@@ -6737,8 +6737,8 @@ class Typeson {
           a === o && (e = a);
         }, void 0);
       })();
-    let b;
-    return hasConstructorOf(h, TypesonPromise) ? b = h.then(() => e) : (b = function _revive(e, t, a, s, l) {
+    let g;
+    return hasConstructorOf(h, TypesonPromise) ? g = h.then(() => e) : (g = function _revive(e, t, a, s, l) {
       if (m && "$types" === e) return;
       const u = d.length,
         f = n(c, e) ? c[e] : void 0,
@@ -6773,11 +6773,11 @@ class Typeson {
         return hasConstructorOf(r, TypesonPromise) ? r.then(t => (p[e] = t, t)) : (p[e] = r, r);
       };
       return !i && d.length > u ? TypesonPromise.all(d.slice(u)).then(() => applyType(t)) : applyType(t);
-    }("", e, null), d.length && (b = TypesonPromise.resolve(b).then(e => TypesonPromise.all([e, ...d])).then(([e]) => e))), l && (isThenable(b) ? b = b.then(e => (reHomeSymbolKeys(e), e)) : reHomeSymbolKeys(b)), isThenable(b) ? i && a.throwOnBadSyncType ? (() => {
+    }("", e, null), d.length && (g = TypesonPromise.resolve(g).then(e => TypesonPromise.all([e, ...d])).then(([e]) => e))), l && (isThenable(g) ? g = g.then(e => (reHomeSymbolKeys(e), e)) : reHomeSymbolKeys(g)), isThenable(g) ? i && a.throwOnBadSyncType ? (() => {
       throw new TypeError("Sync method requested but async result obtained");
-    })() : hasConstructorOf(b, TypesonPromise) ? b.p.then(checkUndefined) : b : !i && a.throwOnBadSyncType ? (() => {
+    })() : hasConstructorOf(g, TypesonPromise) ? g.p.then(checkUndefined) : g : !i && a.throwOnBadSyncType ? (() => {
       throw new TypeError("Async method requested but sync result obtained");
-    })() : i ? checkUndefined(b) : Promise.resolve(checkUndefined(b));
+    })() : i ? checkUndefined(g) : Promise.resolve(checkUndefined(g));
   }
   reviveSync(e, t) {
     return this.revive(e, {
@@ -6964,7 +6964,7 @@ function string2arraybuffer(e) {
   for (let r = 0; r < e.length; r++) t[r] = e.charCodeAt(r);
   return t.buffer;
 }
-const b = {
+const g = {
   blob: {
     test: e => "Blob" === toStringTag(e),
     replace(e) {
@@ -7062,7 +7062,7 @@ const w = {
       }
     }
   },
-  A = {
+  T = {
     date: {
       test: e => "Date" === toStringTag(e),
       replace(e) {
@@ -7072,7 +7072,7 @@ const w = {
       revive: e => new Date("NaN" === e ? NaN : e)
     }
   },
-  T = {
+  A = {
     domexception: {
       test: e => "DOMException" === toStringTag(e),
       replace: e => ({
@@ -7137,7 +7137,7 @@ function create$4(e) {
   };
 }
 "undefined" != typeof DOMPoint && create$4(DOMPoint), "undefined" != typeof DOMPointReadOnly && create$4(DOMPointReadOnly);
-const E = {
+const N = {
     domquad: {
       test: e => "DOMQuad" === toStringTag(e),
       replace: e => ({
@@ -7154,9 +7154,9 @@ const E = {
       }) => new DOMQuad(e, t, r, n)
     }
   },
-  N = {};
+  E = {};
 function create$3(e) {
-  N[e.name.toLowerCase()] = {
+  E[e.name.toLowerCase()] = {
     test: t => toStringTag(t) === e.name,
     replace: e => ({
       x: e.x,
@@ -7206,7 +7206,7 @@ const x = {
       }
     }
   },
-  j = {
+  I = {
     encodedvideochunk: {
       test: e => "EncodedVideoChunk" === toStringTag(e),
       replace(e) {
@@ -7239,7 +7239,7 @@ const x = {
       }
     }
   },
-  I = {
+  j = {
     error: {
       test: e => "Error" === toStringTag(e),
       replace: ({
@@ -7265,9 +7265,9 @@ const x = {
       }
     }
   },
-  B = {};
+  C = {};
 function create$2(e) {
-  B[e.name.toLowerCase()] = {
+  C[e.name.toLowerCase()] = {
     test: t => hasConstructorOf(t, e),
     replace: ({
       name: e,
@@ -7295,7 +7295,7 @@ function create$2(e) {
   };
 }
 [TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError].forEach(e => create$2(e)), "undefined" != typeof AggregateError && create$2(AggregateError), "function" == typeof InternalError && create$2(InternalError);
-const C = {
+const B = {
     file: {
       test: e => "File" === toStringTag(e),
       replace(e) {
@@ -7333,7 +7333,7 @@ const C = {
     }
   },
   U = {
-    file: C.file,
+    file: B.file,
     filelist: {
       test: e => "FileList" === toStringTag(e),
       replace(e) {
@@ -7358,6 +7358,114 @@ const C = {
     }
   },
   k = {
+    gpucompilationinfo: {
+      test: e => "GPUCompilationInfo" === toStringTag(e),
+      replace: ({
+        messages: e
+      }) => ({
+        messages: e
+      }),
+      revive({
+        messages: e
+      }) {
+        class GPUCompilationInfo {
+          get [Symbol.toStringTag]() {
+            return "GPUCompilationInfo";
+          }
+          get messages() {
+            return e;
+          }
+        }
+        return new GPUCompilationInfo();
+      }
+    }
+  },
+  _ = {
+    gpucompilationmessage: {
+      test: e => "GPUCompilationMessage" === toStringTag(e),
+      replace: ({
+        length: e,
+        lineNum: t,
+        linePos: r,
+        message: n,
+        offset: o,
+        type: a
+      }) => ({
+        length: e,
+        lineNum: t,
+        linePos: r,
+        message: n,
+        offset: o,
+        type: a
+      }),
+      revive({
+        length: e,
+        lineNum: t,
+        linePos: r,
+        message: n,
+        offset: o,
+        type: a
+      }) {
+        class GPUCompilationMessage {
+          get [Symbol.toStringTag]() {
+            return "GPUCompilationMessage";
+          }
+          get length() {
+            return e;
+          }
+          get lineNum() {
+            return t;
+          }
+          get linePos() {
+            return r;
+          }
+          get message() {
+            return n;
+          }
+          get offset() {
+            return o;
+          }
+          get type() {
+            return a;
+          }
+        }
+        return new GPUCompilationMessage();
+      }
+    }
+  },
+  D = {
+    gpupipelineerror: {
+      test: e => "GPUPipelineError" === toStringTag(e),
+      replace: ({
+        message: e,
+        reason: t,
+        cause: r,
+        stack: n,
+        fileName: o,
+        lineNumber: a,
+        columnNumber: s
+      }) => ({
+        message: e,
+        reason: t,
+        cause: r,
+        stack: n,
+        fileName: o,
+        lineNumber: a,
+        columnNumber: s
+      }),
+      revive(e) {
+        const {
+            message: t,
+            reason: r
+          } = e,
+          n = new GPUPipelineError(t, {
+            reason: r
+          });
+        return n.cause = e.cause, n.stack = e.stack, n.fileName = e.fileName, n.lineNumber = e.lineNumber, n.columnNumber = e.columnNumber, n;
+      }
+    }
+  },
+  R = {
     imagebitmap: {
       test: e => "ImageBitmap" === toStringTag(e),
       replace(e) {
@@ -7394,7 +7502,7 @@ const C = {
       }
     }
   },
-  R = {
+  F = {
     imagedata: {
       test: e => "ImageData" === toStringTag(e),
       replace(e) {
@@ -7425,42 +7533,42 @@ const C = {
       }
     }
   },
-  M = {
+  L = {
     infinity: {
       test: e => e === 1 / 0,
       replace: () => "Infinity",
       revive: () => 1 / 0
     }
   },
-  L = {
+  W = {
     map: {
       test: e => "Map" === toStringTag(e),
       replace: e => e.entries().toArray(),
       revive: e => new Map(e)
     }
   },
-  K = {
+  q = {
     nan: {
       test: e => Number.isNaN(e),
       replace: () => "NaN",
       revive: () => NaN
     }
   },
-  $ = {
+  G = {
     negativeInfinity: {
       test: e => e === -1 / 0,
       replace: () => "-Infinity",
       revive: () => -1 / 0
     }
   },
-  W = {
+  z = {
     negativeZero: {
       test: e => Object.is(e, -0),
       replace: () => 0,
       revive: () => -0
     }
   },
-  z = {
+  J = {
     StringObject: {
       test: e => "String" === toStringTag(e) && "object" == typeof e,
       replace: String,
@@ -7480,7 +7588,7 @@ const C = {
       revive: e => new Number("NaN" === e ? NaN : "Infinity" === e ? 1 / 0 : "-Infinity" === e ? -1 / 0 : "-0" === e ? -0 : e)
     }
   },
-  J = {
+  Q = {
     quotaexceedederror: {
       test: e => "QuotaExceededError" === toStringTag(e),
       replace: ({
@@ -7515,7 +7623,7 @@ const C = {
       }
     }
   },
-  H = {
+  Y = {
     regexp: {
       test: e => "RegExp" === toStringTag(e),
       replace: e => ({
@@ -7528,26 +7636,26 @@ const C = {
       }) => new RegExp(e, t)
     }
   },
-  X = {
+  ee = {
     set: {
       test: e => "Set" === toStringTag(e),
       replace: e => e.values().toArray(),
       revive: e => new Set(e)
     }
   },
-  Z = {};
+  ne = {};
 "function" == typeof Int8Array && [Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array, ...("function" == typeof BigInt64Array ? [BigInt64Array, BigUint64Array] : []), ...("function" == typeof Float16Array ? [Float16Array] : [])].forEach(e => function create$1(e) {
   const t = e.name;
-  Z[t.toLowerCase()] = {
+  ne[t.toLowerCase()] = {
     test: e => toStringTag(e) === t,
     replace: e => (0 === e.byteOffset && e.byteLength === e.buffer.byteLength ? e : e.slice(0)).buffer,
     revive: t => "ArrayBuffer" === toStringTag(t) ? new e(t) : t
   };
 }(e));
-const ee = {};
+const oe = {};
 "function" == typeof Int8Array && [Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array, ...("function" == typeof BigInt64Array ? [BigInt64Array, BigUint64Array] : []), ...("function" == typeof Float16Array ? [Float16Array] : [])].forEach(e => function create(e) {
   const t = e.name;
-  ee[t.toLowerCase()] = {
+  oe[t.toLowerCase()] = {
     test: e => toStringTag(e) === t,
     replace({
       buffer: e,
@@ -7585,14 +7693,14 @@ const ee = {};
     }
   };
 }(e));
-const te = {
+const ae = {
     undef: {
       test: (e, t) => void 0 === e && (t.ownKeys || !("ownKeys" in t)),
       replace: () => 0,
       revive: () => new Undefined()
     }
   },
-  re = {
+  se = {
     userObject: {
       test: e => isUserObject(e),
       replace: e => ({
@@ -7601,7 +7709,7 @@ const te = {
       revive: e => e
     }
   },
-  ne = {
+  ie = {
     videoframe: {
       test: e => "VideoFrame" === toStringTag(e),
       replaceAsync: e => new TypesonPromise(async (t, r) => {
@@ -7670,7 +7778,7 @@ const te = {
       }
     }
   },
-  oe = {
+  ce = {
     webtransporterror: {
       test: e => "WebTransportError" === toStringTag(e),
       replace: ({
@@ -7703,7 +7811,7 @@ const te = {
       }
     }
   },
-  ae = [{
+  le = [{
     arrayNonindexKeys: {
       testPlainObjects: true,
       test: (e, t) => !!Array.isArray(e) && (Object.keys(e).some(e => String(Number(e)) !== e) && (t.iterateIn = "object", t.addLength = true), true),
@@ -7723,9 +7831,9 @@ const te = {
       revive() {}
     }
   }],
-  se = [K, M, $, W],
-  ye = [re, te, ae, z, se, A, H, R, k, C, U, b, I, B].concat("function" == typeof Map ? L : [], "function" == typeof Set ? X : [], "function" == typeof ArrayBuffer ? f : [], "function" == typeof Uint8Array ? ee : [], "function" == typeof DataView ? O : [], "undefined" != typeof crypto ? w : [], "undefined" != typeof BigInt ? [h, d] : [], "undefined" != typeof DOMException ? T : [], "undefined" != typeof QuotaExceededError ? J : [], "undefined" != typeof WebTransportError ? oe : [], "undefined" != typeof DOMRect ? N : [], "undefined" != typeof DOMPoint ? P : [], "undefined" != typeof DOMQuad ? E : [], "undefined" != typeof DOMMatrix ? S : [], "undefined" != typeof AudioData ? m : [], "undefined" != typeof EncodedAudioChunk ? x : [], "undefined" != typeof EncodedVideoChunk ? j : [], "undefined" != typeof VideoFrame ? ne : []);
-const pe = ye.concat({
+  ue = [q, L, G, z],
+  de = [se, ae, le, J, ue, T, Y, F, R, B, U, g, j, C].concat("function" == typeof Map ? W : [], "function" == typeof Set ? ee : [], "function" == typeof ArrayBuffer ? f : [], "function" == typeof Uint8Array ? oe : [], "function" == typeof DataView ? O : [], "undefined" != typeof crypto ? w : [], "undefined" != typeof BigInt ? [h, d] : [], "undefined" != typeof DOMException ? A : [], "undefined" != typeof QuotaExceededError ? Q : [], "undefined" != typeof WebTransportError ? ce : [], "undefined" != typeof DOMRect ? E : [], "undefined" != typeof DOMPoint ? P : [], "undefined" != typeof DOMQuad ? N : [], "undefined" != typeof DOMMatrix ? S : [], "undefined" != typeof AudioData ? m : [], "undefined" != typeof EncodedAudioChunk ? x : [], "undefined" != typeof EncodedVideoChunk ? I : [], "undefined" != typeof VideoFrame ? ie : [], "undefined" != typeof GPUCompilationInfo ? k : [], "undefined" != typeof GPUCompilationMessage ? _ : [], "undefined" != typeof GPUPipelineError ? D : []);
+const he = de.concat({
     checkDataCloneException: {
       test(e) {
         const t = {}.toString.call(e).slice(8, -1);
@@ -7742,7 +7850,7 @@ const pe = ye.concat({
       }
     }
   }),
-  fe = pe.concat({
+  ge = he.concat({
     checkSharedArrayBufferException: {
       test(e) {
         if ("SharedArrayBuffer" === {}.toString.call(e).slice(8, -1)) throw new DOMException("The object cannot be cloned.", "DataCloneError");
@@ -7756,7 +7864,7 @@ const pe = ye.concat({
 // Although typeson-registry already has a FileList type in its structured cloning presets,
 //   we need to override it so it works with our tests
 
-const specSet = fe.flatMap(preset => Array.isArray(preset) ? preset : [preset]).find(preset => preset && !Array.isArray(preset) && 'filelist' in preset);
+const specSet = ge.flatMap(preset => Array.isArray(preset) ? preset : [preset]).find(preset => preset && !Array.isArray(preset) && 'filelist' in preset);
 const origFileList = specSet && !Array.isArray(specSet) && 'filelist' in specSet ? specSet.filelist
 /* c8 ignore next -- Defensive fallback if typeson-registry's `filelist` preset entry ever goes missing */ : undefined;
 const origTest = origFileList && typeof origFileList === 'object' && 'test' in origFileList && typeof origFileList.test === 'function' ? origFileList.test
@@ -7787,7 +7895,7 @@ const customFileList = origFileList ? {
   }
 }
 /* c8 ignore next -- Defensive fallback if typeson-registry's `filelist` preset entry ever goes missing */ : undefined;
-let typeson = new Typeson().register([fe, /* c8 ignore next -- Defensive fallback if typeson-registry's `filelist` preset entry ever goes missing */
+let typeson = new Typeson().register([ge, /* c8 ignore next -- Defensive fallback if typeson-registry's `filelist` preset entry ever goes missing */
 customFileList ? {
   filelist: customFileList
 } : {}]);
@@ -7799,7 +7907,7 @@ customFileList ? {
  */
 function register(func) {
   // eslint-disable-next-line unicorn/no-top-level-assignment-in-function -- Should be one-time cache
-  typeson = new Typeson().register(func(fe));
+  typeson = new Typeson().register(func(ge));
 }
 
 /**

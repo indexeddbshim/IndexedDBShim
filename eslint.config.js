@@ -77,6 +77,7 @@ export default [
             'tests-polyfill',
             'web-platform-tests',
             'test-support/**/*.js',
+            'test-support/**/*.mjs',
             '!test-support/webworker/*.js',
             '!test-support/*.js',
             'test-support/latest-erring-bundled.js'
