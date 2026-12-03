@@ -30,7 +30,7 @@ const readonlyProperties = ['name', 'version', 'objectStoreNames'];
  */
 function IDBDatabase () {
     this.__versionTransaction = null;
-    this.__objectStores = {};
+    this.__objectStores = Object.create(null);
     /** @type {import('./IDBTransaction.js').IDBTransactionFull[]} */
     this.__transactions = [];
     throw new TypeError('Illegal constructor');
@@ -103,7 +103,7 @@ IDBDatabase.__createInstance = function (db, name, oldVersion, version, storePro
         this.__transactions = [];
 
         /** @type {{[key: string]: IDBObjectStore}} */
-        this.__objectStores = {};
+        this.__objectStores = Object.create(null);
         this.__objectStoreNames = DOMStringList.__createInstance();
 
         const itemCopy = /** @type {IDBObjectStoreProperties} */ ({});
@@ -181,7 +181,7 @@ IDBDatabase.prototype.createObjectStore = function (storeName /* , createOptions
         name: storeName,
         keyPath,
         autoInc,
-        indexList: {},
+        indexList: Object.create(null),
         idbdb: this
     };
     const store = IDBObjectStore.__createInstance(storeProperties, this.__versionTransaction);

@@ -655,7 +655,7 @@ IDBCursor.prototype.__decode = function (rowItem, callback, error) {
     const me = this;
     if (me.__multiEntryIndex && me.__unique) {
         if (!me.__matchedKeys) {
-            me.__matchedKeys = {};
+            me.__matchedKeys = Object.create(null);
         }
         if (me.__matchedKeys[rowItem.matchingKey] === true) {
             callback(undefined, undefined, undefined);

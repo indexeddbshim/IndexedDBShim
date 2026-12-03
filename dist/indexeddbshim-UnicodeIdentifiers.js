@@ -5543,7 +5543,7 @@
         });
       });
       defineListenerProperties(this, listeners$1);
-      me.__storeHandles = {};
+      me.__storeHandles = Object.create(null);
 
       // Kick off the transaction as soon as all synchronous code is done
       setTimeout(function () {
@@ -6150,7 +6150,7 @@
           /* c8 ignore stop -- see comment above */
         } finally {
           activeTransactions.delete(me);
-          me.__storeHandles = {};
+          me.__storeHandles = Object.create(null);
           releaseFinishedTransaction(me);
         }
       }
@@ -6451,7 +6451,7 @@
         setTimeout(function () {
           me.__abortFinished = true;
           me.dispatchEvent(evt);
-          me.__storeHandles = {};
+          me.__storeHandles = Object.create(null);
           me.dispatchEvent(createEvent('__abort'));
           releaseFinishedTransaction(me);
         }, 0);
@@ -8918,7 +8918,7 @@
       var columnExists = idx && idx.__deleted; // This check must occur here rather than earlier as properties may not have been set yet otherwise
 
       /** @type {{[key: string]: boolean}} */
-      var indexValues = {};
+      var indexValues = Object.create(null);
 
       /* c8 ignore start -- Defensive: SQL execution error, not reliably reproducible without mocking the SQL layer. */
       /**
@@ -8963,7 +8963,7 @@
                   _encode(indexKey.value, index.multiEntry);
                   if (index.unique) {
                     if (Object.hasOwn(indexValues, indexKeyStr)) {
-                      indexValues = {};
+                      indexValues = Object.create(null);
                       failure(createDOMException('ConstraintError', 'Duplicate values already exist within the store'));
                       return;
                     }
@@ -8979,7 +8979,7 @@
               } else {
                 delete index.__pendingCreate;
                 delete indexHandle.__pendingCreate;
-                indexValues = {};
+                indexValues = Object.create(null);
                 success(store);
               }
             }
@@ -9087,7 +9087,7 @@
    */
   IDBIndex.__updateIndexList = function (store, tx, success, failure) {
     /** @type {IndexList} **/
-    var indexList = {};
+    var indexList = Object.create(null);
     for (var i = 0; i < store.indexNames.length; i++) {
       var idx = store.__indexes[store.indexNames[i]];
       indexList[idx.name] = {
@@ -9736,14 +9736,13 @@
 
       // autoInc is numeric (0/1) on WinPhone
       me.__autoIncrement = Boolean(storeProperties.autoInc);
-      me.__indexes = {};
-      me.__indexHandles = {};
+      me.__indexes = Object.create(null);
+      me.__indexHandles = Object.create(null);
       me.__indexNames = DOMStringList.__createInstance();
       var indexList = storeProperties.indexList;
-      for (var indexName in indexList) {
-        if (!Object.hasOwn(indexList, indexName)) {
-          continue;
-        }
+      var indexNames = Object.keys(indexList);
+      for (var _i = 0, _indexNames = indexNames; _i < _indexNames.length; _i++) {
+        var indexName = _indexNames[_i];
         var index = IDBIndex.__createInstance(me, indexList[indexName]);
         me.__indexes[index.name] = index;
         if (!index.__deleted) {
@@ -9845,7 +9844,7 @@
       name: store.__currentName,
       keyPath: Array.isArray(store.keyPath) ? store.keyPath.slice() : store.keyPath,
       autoInc: store.autoIncrement,
-      indexList: {},
+      indexList: Object.create(null),
       idbdb: store.__idbdb,
       cursors: store.__cursors
     }, transaction);
@@ -10197,7 +10196,7 @@
     // The `ConstraintError` to occur for `add` upon a duplicate will occur naturally in attempting an insert
     // We process the index information first as it will stored in the same table as the store
     /** @type {{[key: string]: string}} */
-    var paramMap = {};
+    var paramMap = Object.create(null);
     var indexPromises = Object.keys(
     // We do not iterate `indexNames` as those can be modified synchronously (e.g.,
     //   `deleteIndex` could, by its synchronous removal from `indexNames`, prevent
@@ -10873,7 +10872,7 @@
    */
   function IDBDatabase() {
     this.__versionTransaction = null;
-    this.__objectStores = {};
+    this.__objectStores = Object.create(null);
     /** @type {import('./IDBTransaction.js').IDBTransactionFull[]} */
     this.__transactions = [];
     throw new TypeError('Illegal constructor');
@@ -10947,7 +10946,7 @@
       this.__transactions = [];
 
       /** @type {{[key: string]: IDBObjectStore}} */
-      this.__objectStores = {};
+      this.__objectStores = Object.create(null);
       this.__objectStoreNames = DOMStringList.__createInstance();
       var itemCopy = /** @type {IDBObjectStoreProperties} */{};
       var _loop = function _loop() {
@@ -11025,7 +11024,7 @@
       name: storeName,
       keyPath: keyPath,
       autoInc: autoInc,
-      indexList: {},
+      indexList: Object.create(null),
       idbdb: this
     };
     var store = IDBObjectStore.__createInstance(storeProperties, this.__versionTransaction);
@@ -11275,7 +11274,7 @@
    *   }
    * }}
    */
-  var connectionQueue = {};
+  var connectionQueue = Object.create(null);
 
   /**
    * @param {string} name
@@ -11471,7 +11470,7 @@
    *   }
    * }}
    */
-  var websqlDBCache = {};
+  var websqlDBCache = Object.create(null);
 
   /**
    * Tracks databases with a creation/upgrade currently in flight but not yet
@@ -11753,7 +11752,7 @@
     function IDBFactory() {
       // @ts-expect-error It's ok
       this[Symbol.toStringTag] = 'IDBFactory';
-      this.__connections = {};
+      this.__connections = Object.create(null);
     }
     IDBFactory.prototype = IDBFactoryAlias.prototype;
 
@@ -12223,7 +12222,7 @@
              before ever calling `openDB`. Kept as a safety net in case
              that invariant ever changes. */
           if (!Object.hasOwn(websqlDBCache, name)) {
-            websqlDBCache[name] = {};
+            websqlDBCache[name] = Object.create(null);
           }
           /* c8 ignore stop -- see comment above */
           websqlDBCache[name][version] = db;
@@ -12260,7 +12259,7 @@
       var latestCachedVersion;
       if (useDatabaseCache) {
         if (!Object.hasOwn(websqlDBCache, name)) {
-          websqlDBCache[name] = {};
+          websqlDBCache[name] = Object.create(null);
         }
         latestCachedVersion = getLatestCachedWebSQLVersion(name);
       }
@@ -12608,7 +12607,7 @@
    */
   IDBFactory.prototype.__setConnectionQueueOrigin = function () {
     var origin = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : getOrigin();
-    connectionQueue[origin] = {};
+    connectionQueue[origin] = Object.create(null);
   };
   IDBFactory.prototype[Symbol.toStringTag] = 'IDBFactoryPrototype';
 
@@ -13346,7 +13345,7 @@
     var me = this;
     if (me.__multiEntryIndex && me.__unique) {
       if (!me.__matchedKeys) {
-        me.__matchedKeys = {};
+        me.__matchedKeys = Object.create(null);
       }
       if (me.__matchedKeys[rowItem.matchingKey] === true) {
         callback(undefined, undefined, undefined);

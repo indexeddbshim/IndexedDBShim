@@ -332,4 +332,37 @@ describe('IDBDatabase.deleteObjectStore', function () {
             });
         });
     });
+
+    describe('Object.prototype property names as store names', function () {
+        ['__proto__', 'constructor', 'toString'].forEach(function (storeName) {
+            it(`should throw NotFoundError for a nonexistent store named "${storeName}" and handle creating/deleting it`, function (done) {
+                util.generateDatabaseName(function (err, name) {
+                    if (err) {
+                        expect(function () { throw err; }).to.not.throw(Error);
+                        done();
+                        return;
+                    }
+                    const open = indexedDB.open(name, 1);
+                    open.onerror = open.onblocked = done;
+
+                    open.onupgradeneeded = function (event) {
+                        const db = event.target.result;
+                        expect(() => {
+                            db.deleteObjectStore(storeName);
+                        }).to.throw(DOMException).with.property('name', 'NotFoundError');
+
+                        db.createObjectStore(storeName);
+                        expect(db.objectStoreNames.contains(storeName)).to.equal(true);
+                        db.deleteObjectStore(storeName);
+                        expect(db.objectStoreNames.contains(storeName)).to.equal(false);
+                    };
+
+                    open.onsuccess = function () {
+                        open.result.close();
+                        done();
+                    };
+                });
+            });
+        });
+    });
 });

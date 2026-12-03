@@ -168,7 +168,7 @@ IDBTransaction.__createInstance = function (db, storeNames, mode, durability = '
             });
         });
         util.defineListenerProperties(this, listeners);
-        me.__storeHandles = {};
+        me.__storeHandles = Object.create(null);
 
         // Kick off the transaction as soon as all synchronous code is done
         setTimeout(() => { me.__executeRequests(); }, 0);
@@ -770,7 +770,7 @@ IDBTransaction.prototype.__executeRequests = function () {
                 /* c8 ignore stop -- see comment above */
             } finally {
                 activeTransactions.delete(me);
-                me.__storeHandles = {};
+                me.__storeHandles = Object.create(null);
                 releaseFinishedTransaction(me);
             }
         }
@@ -1068,7 +1068,7 @@ IDBTransaction.prototype.__abortTransaction = function (err) {
             setTimeout(() => {
                 me.__abortFinished = true;
                 me.dispatchEvent(evt);
-                me.__storeHandles = {};
+                me.__storeHandles = Object.create(null);
                 me.dispatchEvent(createEvent('__abort'));
                 releaseFinishedTransaction(me);
             }, 0);

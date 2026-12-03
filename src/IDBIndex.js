@@ -273,7 +273,7 @@ IDBIndex.__createIndex = function (store, index) {
         const columnExists = idx && idx.__deleted; // This check must occur here rather than earlier as properties may not have been set yet otherwise
 
         /** @type {{[key: string]: boolean}} */
-        let indexValues = {};
+        let indexValues = Object.create(null);
 
         /* c8 ignore start -- Defensive: SQL execution error, not reliably reproducible without mocking the SQL layer. */
         /**
@@ -319,7 +319,7 @@ IDBIndex.__createIndex = function (store, index) {
                                 );
                                 if (index.unique) {
                                     if (Object.hasOwn(indexValues, indexKeyStr)) {
-                                        indexValues = {};
+                                        indexValues = Object.create(null);
                                         failure(createDOMException(
                                             'ConstraintError',
                                             'Duplicate values already exist within the store'
@@ -345,7 +345,7 @@ IDBIndex.__createIndex = function (store, index) {
                         } else {
                             delete index.__pendingCreate;
                             delete indexHandle.__pendingCreate;
-                            indexValues = {};
+                            indexValues = Object.create(null);
                             success(store);
                         }
                     }
@@ -473,7 +473,7 @@ IDBIndex.__deleteIndex = function (store, index) {
  */
 IDBIndex.__updateIndexList = function (store, tx, success, failure) {
     /** @type {IndexList} **/
-    const indexList = {};
+    const indexList = Object.create(null);
     for (let i = 0; i < store.indexNames.length; i++) {
         const idx = store.__indexes[store.indexNames[i]];
         indexList[idx.name] = {
