@@ -93,7 +93,8 @@ const cursorDirections = ['next', 'prev', 'nextunique', 'prevunique'];
  *       val: import('./Key.js').Value,
  *       primaryKey: import('./Key.js').Key|undefined,
  *       encKey?: string
- *     ) => void
+ *     ) => void,
+ *     errback: (err: Error|DOMException) => void
  *   ) => void,
  *   __sourceOrEffectiveObjStoreDeleted: () => void,
  *   __continue: (key?: import('./Key.js').Key, advanceContinue?: boolean) => void,

@@ -1,8 +1,15 @@
 # CHANGES for indexeddbshim
 
+## 19.0.9
+
+- fix: wait for active transactions to finish before unblocking after IDBDatabase.close() (@miantiao-me)
+- fix: when `close()` is called within `upgradeneeded`, wait for the upgrade transaction to finish before unblocking any pending `deleteDatabase`/`open` requests (previously they were unblocked immediately)
+- fix: only fire `blocked` when a connection has not yet been asked to close, rather than for close-pending connections whose transactions are merely finishing
+- test: check passing SQL errors from cursor read to error callback
+
 ## 19.0.8
 
-- fix: reject stored value decoding errors in object store get(@zhangzhaohong-dev) and in index and cursor reads
+- fix: reject stored value decoding errors in object store get (@zhangzhaohong-dev) and in index and cursor reads
 
 ## 19.0.7
 

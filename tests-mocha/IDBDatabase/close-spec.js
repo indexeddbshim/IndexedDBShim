@@ -77,6 +77,34 @@ describe('IDBDatabase.close', function () {
         });
     });
 
+    it('should not unblock a pending deleteDatabase until the upgrade transaction finishes after close() in upgradeneeded', function (done) {
+        const name = 'close-in-upgrade-' + Date.now();
+        const events = [];
+        const open = env.indexedDB.open(name, 1);
+        open.onupgradeneeded = function (e) {
+            const db = e.target.result;
+            const tx = e.target.transaction;
+            db.createObjectStore('s').put('a', 1);
+            tx.oncomplete = function () {
+                events.push('upgrade-tx-complete');
+            };
+            db.close();
+            const del = env.indexedDB.deleteDatabase(name);
+            del.onerror = function (event) {
+                done(event.target.error || new Error('deleteDatabase failed'));
+            };
+            del.onsuccess = function () {
+                events.push('delete-success');
+                expect(events).to.include('upgrade-tx-complete');
+                expect(events.indexOf('upgrade-tx-complete')).to.be.below(events.indexOf('delete-success'));
+                done();
+            };
+        };
+        open.onerror = function (e) {
+            expect(e.target.error.name).to.equal('AbortError');
+        };
+    });
+
     it('should do nothing if the database is already closed', function (done) {
         util.createDatabase('out-of-line-generated', function (err, db) {
             if (err) {
