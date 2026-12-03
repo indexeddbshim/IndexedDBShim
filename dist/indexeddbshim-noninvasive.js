@@ -1,4 +1,4 @@
-/*! indexeddbshim - v19.0.8 - 11/19/2026 */
+/*! indexeddbshim - v19.0.9 - 12/3/2026 */
 
 (function (global, factory) {
   typeof exports === 'object' && typeof module !== 'undefined' ? module.exports = factory() :
@@ -5469,6 +5469,9 @@
     var pos = tx.db.__transactions.indexOf(tx);
     if (pos !== -1) {
       tx.db.__transactions.splice(pos, 1);
+    }
+    if (tx.db.__closePending) {
+      tx.db.close();
     }
     tx.__transactionEndCallback = undefined;
     tx.__requests = [];
@@ -11058,6 +11061,9 @@
       throw new TypeError('Illegal invocation');
     }
     this.__closePending = true;
+    if (this.__transactions.length) {
+      return;
+    }
     // Multiple, separately-issued `open`/`deleteDatabase` requests can each
     //   be waiting (concurrently) on this same connection to close -- e.g.
     //   when an earlier one is still "blocked" but has already let the
@@ -11068,7 +11074,6 @@
     });
     /** @type {{check: () => void}[]} */
     this.__unblocking = [];
-    this.__transactions = [];
   };
 
   /**
@@ -11161,11 +11166,10 @@
    */
   IDBDatabase.prototype.__forceClose = function (msg) {
     var me = this;
-    // `close()` (below) resets `me.__transactions` to `[]`, so the
-    //   transactions to abort -- and the total count the completion check
-    //   below needs -- must be captured before calling it, not read back off
-    //   `me.__transactions` afterward.
-    var transactions = me.__transactions;
+    // Snapshot `me.__transactions` before aborting because each abort calls
+    //   `releaseFinishedTransaction`, which splices the transaction out of
+    //   `me.__transactions` and triggers `me.close()` once empty.
+    var transactions = _toConsumableArray(me.__transactions);
     me.close();
 
     /**
@@ -11347,7 +11351,7 @@
     };
     var connectionsClosed = function connectionsClosed() {
       return openConnections.every(function (conn) {
-        return connectionIsClosed(conn);
+        return connectionIsClosed(conn) && conn.__transactions.length === 0;
       });
     };
     return openConnections.reduce(function (promises, entry) {
@@ -11407,6 +11411,12 @@
             }
           }
         };
+        // Decide now (not inside the timeout below), since a connection
+        //   may legitimately close in between (e.g., from its own
+        //   `versionchange` handler) and `blocked` must still fire then.
+        var shouldFireBlocked = openConnections.some(function (connection) {
+          return !connectionIsClosed(connection);
+        });
         var e = /** @type {Event & IDBVersionChangeEvent} */
         // eslint-disable-next-line jsdoc/ts-ban-ts-comment -- TS 6/7
         // @ts-ignore It's ok; needed under some TS versions
@@ -11415,10 +11425,18 @@
           newVersion: newVersion
         });
         setTimeout(function () {
-          req.dispatchEvent(e); // No need to catch errors
+          // Only connections that have not yet been asked to close are
+          //   truly blocking; a close-pending connection whose
+          //   transactions are merely still finishing will unblock us
+          //   shortly (see `IDBDatabase.close`), so don't report it as
+          //   blocking, as that would fire spurious `blocked` events
+          //   for transactions about to complete on their own.
+          if (shouldFireBlocked) {
+            req.dispatchEvent(e); // No need to catch errors
+          }
           if (!connectionsClosed()) {
             openConnections.forEach(function (connection) {
-              if (!connectionIsClosed(connection)) {
+              if (!connectionIsClosed(connection) || connection.__transactions.length > 0) {
                 // Several concurrently-blocked requests can each be
                 //   waiting on this same connection, so append
                 //   rather than overwrite -- see `IDBDatabase.close`.
@@ -11931,6 +11949,17 @@
                 });
                 req.__result = connection;
                 connection.__upgradeTransaction = req.__transaction = connection.__versionTransaction = IDBTransaction.__createInstance(connection, connection.objectStoreNames, 'versionchange');
+                // Track the upgrade transaction like any other so that a
+                //   `close()` during `upgradeneeded` stays pending (not unblocking
+                //   other requests) until it finishes, per spec; it is removed
+                //   (see `removeUpgradeTransaction`) on complete/abort.
+                connection.__transactions.push(req.__transaction);
+                var removeUpgradeTransaction = function removeUpgradeTransaction() {
+                  var pos = connection.__transactions.indexOf(req.transaction);
+                  if (pos !== -1) {
+                    connection.__transactions.splice(pos, 1);
+                  }
+                };
                 req.__done = true;
                 req.transaction.__addNonRequestToTransactionQueue(
                 /**
@@ -12029,6 +12058,7 @@
                   // `readyState` and `result` will be reset anyways by `dbCreateError` but we follow spec.
                   req.__result = undefined;
                   req.__done = false;
+                  removeUpgradeTransaction();
                   connection.close();
                   isRevertingSysdb = true;
                   setTimeout(function () {
@@ -12048,22 +12078,14 @@
 
                 // eslint-disable-next-line camelcase -- Clear API
                 req.transaction.on__complete = function () {
-                  var pos = connection.__transactions.indexOf(req.transaction);
-                  // `req.transaction` (the versionchange transaction) is created
-                  //   directly via `IDBTransaction.__createInstance` above, never
-                  //   via `IDBDatabase.prototype.transaction()` (the only place
-                  //   that pushes onto `connection.__transactions`), so `pos` is
-                  //   always -1 here.
-                  /* c8 ignore start -- see comment above */
-                  if (pos !== -1) {
-                    connection.__transactions.splice(pos, 1);
-                  }
-                  /* c8 ignore stop -- see comment above */
-
+                  removeUpgradeTransaction();
                   if (/** @type {import('./IDBDatabase.js').IDBDatabaseFull} */req.__result.__closePending) {
                     req.__transaction = null;
                     var err = createDOMException('AbortError', 'The connection has been closed.');
                     dbCreateError(err);
+                    // Now that the upgrade transaction is done, let anything
+                    //   waiting on this closing connection proceed
+                    connection.close();
                     return;
                   }
                   // Since this is running directly after `IDBTransaction.complete`,
@@ -12768,7 +12790,8 @@
    *       val: import('./Key.js').Value,
    *       primaryKey: import('./Key.js').Key|undefined,
    *       encKey?: string
-   *     ) => void
+   *     ) => void,
+   *     errback: (err: Error|DOMException) => void
    *   ) => void,
    *   __sourceOrEffectiveObjStoreDeleted: () => void,
    *   __continue: (key?: import('./Key.js').Key, advanceContinue?: boolean) => void,

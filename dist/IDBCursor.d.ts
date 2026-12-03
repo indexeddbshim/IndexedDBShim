@@ -44,7 +44,7 @@ export type IDBCursorFull = IDBCursor & {
     __findBasic: (key: import("./Key.js").Key | undefined, primaryKey: import("./Key.js").Key | undefined, tx: WebSQLTransaction, success: KeySuccess, error: FindError, recordsToLoad: Integer | undefined) => void;
     __findMultiEntry: (key: import("./Key.js").Key | undefined, primaryKey: import("./Key.js").Key | undefined, tx: WebSQLTransaction, success: KeySuccess, error: FindError, recordsToLoad?: Integer) => void;
     __onsuccess: (success: SuccessArg) => SuccessCallback;
-    __decode: (rowItem: RowItemNonNull, callback: (key: import("./Key.js").Key | undefined, val: import("./Key.js").Value, primaryKey: import("./Key.js").Key | undefined, encKey?: string) => void) => void;
+    __decode: (rowItem: RowItemNonNull, callback: (key: import("./Key.js").Key | undefined, val: import("./Key.js").Value, primaryKey: import("./Key.js").Key | undefined, encKey?: string) => void, errback: (err: Error | DOMException) => void) => void;
     __sourceOrEffectiveObjStoreDeleted: () => void;
     __continue: (key?: import("./Key.js").Key, advanceContinue?: boolean) => void;
     __continueFinish: (key: import("./Key.js").Key | undefined, primaryKey: import("./Key.js").Key | undefined, advanceState: boolean) => void;
@@ -155,7 +155,8 @@ export type GetAllOptions = {
  *       val: import('./Key.js').Value,
  *       primaryKey: import('./Key.js').Key|undefined,
  *       encKey?: string
- *     ) => void
+ *     ) => void,
+ *     errback: (err: Error|DOMException) => void
  *   ) => void,
  *   __sourceOrEffectiveObjStoreDeleted: () => void,
  *   __continue: (key?: import('./Key.js').Key, advanceContinue?: boolean) => void,

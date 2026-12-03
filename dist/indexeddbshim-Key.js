@@ -1,4 +1,4 @@
-/*! indexeddbshim - v19.0.8 - 11/19/2026 */
+/*! indexeddbshim - v19.0.9 - 12/3/2026 */
 
 (function (global, factory) {
   typeof exports === 'object' && typeof module !== 'undefined' ? factory(exports) :
