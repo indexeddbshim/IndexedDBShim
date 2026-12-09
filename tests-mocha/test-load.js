@@ -15,6 +15,7 @@ if (typeof process !== 'undefined' && process.env.npm_config_test) { // eslint-d
         'IDBCursor/continue-spec.js',
         'IDBCursor/continuePrimaryKey-spec.js',
         'IDBCursor/collectAll-spec.js',
+        'IDBCursor/continuation-key-spec.js',
         'IDBCursor/delete-spec.js',
         'IDBCursor/update-spec.js',
         'IDBFactory/illegal-invocation-spec.js',
