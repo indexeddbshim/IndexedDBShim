@@ -1096,16 +1096,12 @@ IDBCursor.prototype.delete = function () {
     ).__addToTransactionQueue(function cursorDelete (tx, args, success, error) {
         const sql = 'DELETE FROM  ' + util.escapeStoreNameForSQL(me.__store.__currentName) + ' WHERE "key" = ?';
         if (CFG.DEBUG) { console.log(sql, storedPrimaryKey); }
-        tx.executeSql(sql, [storedPrimaryKey], function (tx, data) {
-            if (data.rowsAffected === 1) {
-                // We don't invalidate the cache (as we don't access it anymore
-                //    and it will set the index off)
-                success(undefined);
-            } else {
-                // The row is gone (e.g., deleted through the object store
-                //   after the cursor reached it).
-                error(createDOMException('NotFoundError', 'No rows with key found'));
-            }
+        tx.executeSql(sql, [storedPrimaryKey], function () {
+            // Per the spec, deleting a row that is already gone (e.g.,
+            //   deleted through the object store after the cursor reached
+            //   it) succeeds. We don't invalidate the cache (as we don't
+            //   access it anymore and it will set the index off).
+            success(undefined);
         }, /* c8 ignore start -- Defensive: guards against an unexpected SQLite
               execution error (e.g. I/O error, corruption) while deleting the
               current row; not reliably reproducible without mocking the SQL
