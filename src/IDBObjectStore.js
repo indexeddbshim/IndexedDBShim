@@ -82,13 +82,15 @@ const IDBObjectStoreAlias = IDBObjectStore;
  *     clonedKeyOrCurrentNumber: import('./Key.js').Key|Integer,
  *     oldCn: Integer|undefined,
  *     success: (clonedKeyOrCurrentNumber: import('./Key.js').Key|Integer) => void,
- *     error: (err: Error|DOMException) => void
+ *     error: (err: Error|DOMException) => void,
+ *     storedKey?: string
  *   ) => SyncPromise,
  *   __overwrite: (
  *     tx: WebSQLTransaction,
  *     key: import('./Key.js').Key,
  *     cb: (tx: WebSQLTransaction) => void,
- *     error: (err: (Error & {code?: number})) => void
+ *     error: (err: (Error & {code?: number})) => void,
+ *     storedKey?: string
  *   ) => void,
  *   __get: (
  *     query: import('./IDBIndex.js').Query,
@@ -614,10 +616,12 @@ IDBObjectStore.prototype.__checkIndexConstraints = function (tx, value, excludeK
  *   clonedKeyOrCurrentNumber: import('./Key.js').Key|Integer
  * ) => void} success
  * @param {(err: Error|DOMException) => void} error
+ * @param {string} [storedKey] The key as SQLite stores it, to bind in place
+ *   of the encoding of `clonedKeyOrCurrentNumber` (see `__storingRecordObjectStore`)
  * @this {IDBObjectStoreFull}
  * @returns {SyncPromise}
  */
-IDBObjectStore.prototype.__insertData = function (tx, encoded, value, clonedKeyOrCurrentNumber, oldCn, success, error) {
+IDBObjectStore.prototype.__insertData = function (tx, encoded, value, clonedKeyOrCurrentNumber, oldCn, success, error, storedKey) {
     const me = this;
     // The `ConstraintError` to occur for `add` upon a duplicate will occur naturally in attempting an insert
     // We process the index information first as it will stored in the same table as the store
@@ -716,7 +720,7 @@ IDBObjectStore.prototype.__insertData = function (tx, encoded, value, clonedKeyO
             sqlStart.push(util.sqlQuote('key'), ',');
             sqlEnd.push('?,');
             insertSqlValues.push(
-                util.escapeSQLiteStatement(
+                storedKey ?? util.escapeSQLiteStatement(
                     /** @type {string} */ (Key.encode(clonedKeyOrCurrentNumber))
                 )
             );
@@ -833,16 +837,20 @@ IDBObjectStore.prototype.put = function (value /* , key */) {
  * @param {import('./Key.js').Key} key
  * @param {(tx: WebSQLTransaction) => void} cb
  * @param {(err: (Error & {code?: number})) => void} error
+ * @param {string} [storedKey] The key as SQLite stores it, to bind in place
+ *   of the encoding of `key` (see `__storingRecordObjectStore`)
  * @this {IDBObjectStoreFull}
  * @returns {void}
  */
-IDBObjectStore.prototype.__overwrite = function (tx, key, cb, error) {
+IDBObjectStore.prototype.__overwrite = function (tx, key, cb, error, storedKey) {
     const me = this;
     // First try to delete if the record exists
     // Key.convertValueToKey(key); // Already run
     const sql = 'DELETE FROM ' + util.escapeStoreNameForSQL(me.__currentName) + ' WHERE "key" = ?';
-    const encodedKey = /** @type {string} */ (Key.encode(key));
-    tx.executeSql(sql, [util.escapeSQLiteStatement(encodedKey)], function (tx, data) {
+    const sqlKey = storedKey ?? util.escapeSQLiteStatement(
+        /** @type {string} */ (Key.encode(key))
+    );
+    tx.executeSql(sql, [sqlKey], function (tx, data) {
         if (CFG.DEBUG) { console.log('Did the row with the', key, 'exist?', data.rowsAffected); }
         cb(tx);
     }, function (tx, err) {
@@ -862,9 +870,15 @@ IDBObjectStore.prototype.__overwrite = function (tx, key, cb, error) {
  * @param {boolean} noOverwrite
  * @returns {void}
  */
-IDBObjectStore.__storingRecordObjectStore = function (request, store, invalidateCache, value, noOverwrite /* , key */) {
+IDBObjectStore.__storingRecordObjectStore = function (request, store, invalidateCache, value, noOverwrite /* , key, storedKey */) {
     // eslint-disable-next-line prefer-rest-params -- API
     const key = arguments[5];
+    // Only `IDBCursor.prototype.update` passes this: the key of the record
+    //   to replace, as SQLite stores it. The encoding of `key`, which the
+    //   cursor decoded, can differ from it (e.g., for `1764688573.503`), and
+    //   would then miss the row and store the record under another key.
+    // eslint-disable-next-line prefer-rest-params -- API
+    const storedKey = /** @type {string|undefined} */ (arguments[6]);
     /** @type {import('./IDBTransaction.js').IDBTransactionFull} */ (
         store.transaction
     ).__pushToQueue(request, function (tx, args, success, error) {
@@ -885,7 +899,7 @@ IDBObjectStore.__storingRecordObjectStore = function (request, store, invalidate
                             });
                         }
                         success(...args);
-                    }, error);
+                    }, error, storedKey);
                 }
                 if (!noOverwrite) {
                     // Validate unique index constraints *before* `__overwrite`
@@ -894,7 +908,7 @@ IDBObjectStore.__storingRecordObjectStore = function (request, store, invalidate
                     //   the record it was trying to replace (see
                     //   `idbobjectstore-put-unique-index-constraint-is-atomic.any.js`).
                     store.__checkIndexConstraints(tx, value, clonedKeyOrCurrentNumber).then(() => {
-                        store.__overwrite(tx, clonedKeyOrCurrentNumber, insert, error);
+                        store.__overwrite(tx, clonedKeyOrCurrentNumber, insert, error, storedKey);
                         return undefined;
                     /**
                      * @param {Error|DOMException} err

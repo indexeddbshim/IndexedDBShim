@@ -1,5 +1,14 @@
 # CHANGES for indexeddbshim
 
+## ?
+
+- fix: resume cursors, `getAll`, `getAllKeys`, and `getAllRecords` from the stored key and primary key of the last row. Before, a read repeated its last row up to its count (or never ended) on a key that does not survive `Key.encode(Key.decode(key))` (e.g., `1764688573.503`), ended early or repeated a row on keys that contain `^`, and skipped rows on a non-unique index that shared the key of the last row of a batch (@theblang)
+- fix: `advance(count)` with a `count` above 1 on a non-unique index cursor returned rows it should have skipped when rows shared an index key (@theblang)
+- fix: escape the target key and primary key of `continue(key)` and `continuePrimaryKey(key, primaryKey)`, so that a target that contains `^` is found once the preloaded rows run out (@theblang)
+- fix: `cursor.delete()` and `cursor.update()` act on the cursor's current row by its stored primary key. Before, `delete()` deleted the first row in the cursor's range, and on a primary key that does not survive `Key.encode(Key.decode(key))`, `delete()` failed and `update()` threw a `DataError` (in-line keys) or added a second record (out-of-line keys) (@theblang)
+- fix: `cursor.delete()` on a row that is already gone now succeeds, per the spec, instead of erring
+- fix: multiEntry index cursors, `getAll`, `getAllKeys` and `getAllRecords` now return values ordered by index value across all records, not by record (they previously sorted only within each batch of rows). All rows of the index are now loaded at once
+
 ## 19.0.9
 
 - fix: wait for active transactions to finish before unblocking after IDBDatabase.close() (@miantiao-me)
