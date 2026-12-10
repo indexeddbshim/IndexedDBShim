@@ -111,7 +111,7 @@ describe('IDBCursor.delete edge cases', function () {
                     delReq.onsuccess = () => {
                         const curDelReq = cursor.delete();
                         curDelReq.onsuccess = () => {
-                            expect(curDelReq.result).to.equal(undefined);
+                            expect(curDelReq.result).to.be.undefined;
                             db.close(); done();
                         };
                         curDelReq.onerror = () => {
