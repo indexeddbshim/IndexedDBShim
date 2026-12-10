@@ -96,7 +96,7 @@ describe('IDBCursor.delete edge cases', function () {
             };
         });
     });
-    it('should return error if record is not found during delete', function (done) {
+    it('should succeed if record is already gone during delete', function (done) {
         createDB('delete-db2', (db) => db.createObjectStore('store'), (db) => {
             const tx = db.transaction('store', 'readwrite');
             tx.objectStore('store').put('a', 1);
@@ -110,9 +110,12 @@ describe('IDBCursor.delete edge cases', function () {
                     const delReq = store2.delete(cursor.primaryKey);
                     delReq.onsuccess = () => {
                         const curDelReq = cursor.delete();
-                        curDelReq.onerror = () => {
-                            expect(curDelReq.error).to.be.ok;
+                        curDelReq.onsuccess = () => {
+                            expect(curDelReq.result).to.equal(undefined);
                             db.close(); done();
+                        };
+                        curDelReq.onerror = () => {
+                            done(curDelReq.error || new Error('Should succeed'));
                         };
                     };
                 };

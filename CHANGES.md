@@ -6,6 +6,7 @@
 - fix: `advance(count)` with a `count` above 1 on a non-unique index cursor returned rows it should have skipped when rows shared an index key (@theblang)
 - fix: escape the target key and primary key of `continue(key)` and `continuePrimaryKey(key, primaryKey)`, so that a target that contains `^` is found once the preloaded rows run out (@theblang)
 - fix: `cursor.delete()` and `cursor.update()` act on the cursor's current row by its stored primary key. Before, `delete()` deleted the first row in the cursor's range, and on a primary key that does not survive `Key.encode(Key.decode(key))`, `delete()` failed and `update()` threw a `DataError` (in-line keys) or added a second record (out-of-line keys) (@theblang)
+- fix: `cursor.delete()` on a row that is already gone now succeeds, per the spec, instead of erring
 
 ## 19.0.9
 
