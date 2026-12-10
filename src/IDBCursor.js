@@ -58,8 +58,6 @@ const cursorDirections = ['next', 'prev', 'nextunique', 'prevunique'];
  *   __matchedKeys: {[key: string]: true},
  *   __storedKey: string|undefined,
  *   __storedPrimaryKey: string|undefined,
- *   __continuationKey: string|undefined,
- *   __continuationPrimaryKey: string|undefined,
  *   __multiEntryExhausted: boolean,
  *   __invalidateCache: () => void,
  *   __gotValue: boolean,
@@ -181,8 +179,6 @@ IDBCursor.__super = function IDBCursor (query, direction, store, source, keyColu
     this.__valueDecoder = this.__keyOnly ? Key : Sca;
     this.__count = Boolean(count);
     this.__prefetchedIndex = -1;
-    this.__continuationKey = undefined;
-    this.__continuationPrimaryKey = undefined;
     this.__multiEntryExhausted = false;
     this.__multiEntryIndex = this.__indexSource
         ? 'multiEntry' in source && source.multiEntry
@@ -234,7 +230,7 @@ IDBCursor.__createInstance = function (query, direction, store, source, keyColum
  */
 IDBCursor.prototype.__find = function (key, primaryKey, tx, success, error, recordsToLoad) {
     if (this.__multiEntryIndex) {
-        this.__findMultiEntry(key, primaryKey, tx, success, error, recordsToLoad);
+        this.__findMultiEntry(key, primaryKey, tx, success, error);
     } else {
         this.__findBasic(key, primaryKey, tx, success, error, recordsToLoad);
     }
@@ -376,11 +372,10 @@ const leftBracketRegex = /\[/gu;
  * @param {WebSQLTransaction} tx
  * @param {KeySuccess} success
  * @param {FindError} error
- * @param {Integer} [recordsToLoad]
  * @this {IDBCursorFull}
  * @returns {void}
  */
-IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, error, recordsToLoad = 1) {
+IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, error) {
     const me = this;
 
     if (me.__multiEntryExhausted) {
@@ -397,12 +392,11 @@ IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, e
     const op = direction === 'ASC' ? '>' : '<';
 
     /**
-     * Runs (and, if a batch of underlying rows produces no matching
-     * multi-entry values, repeatedly re-runs) the query for the next batch
-     * of underlying rows, advancing `me.__continuationKey`/
-     * `me.__continuationPrimaryKey` (tracking the last *physical* row
-     * scanned) each time, until either some matches are found or the
-     * underlying table is exhausted.
+     * Loads all the underlying rows at once (and, below, expands and sorts
+     * their multi-entry values together), as the order of the cursor is by
+     * matching value, which can differ from the order of the rows: a row
+     * with several values spans several positions of the cursor, so
+     * batching (and sorting per batch) by row would misorder the results.
      * @returns {void}
      */
     function runQuery () {
@@ -430,21 +424,6 @@ IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, e
             sql.push('AND', quotedKeyColumnName, op + '= ?');
             // Key.convertValueToKey(key); // Already checked by `continue` or `continuePrimaryKey`
             sqlValues.push(util.escapeSQLiteStatement(/** @type {string} */ (Key.encode(key))));
-        } else if (me.__continuationKey !== undefined) {
-            // Resume from the last underlying (physical) row we scanned, not
-            // from the last *matching* multi-entry value (which lives in a
-            // different key-space than the raw index column and cannot be
-            // reliably compared against it, e.g. for array index keys).
-            // Both are bound as stored, not re-encoded (see `__findBasic`).
-            sql.push(
-                'AND (', quotedKeyColumnName, op, '?',
-                'OR (', quotedKeyColumnName, '= ?', 'AND', quotedKey, op, '?))'
-            );
-            sqlValues.push(
-                me.__continuationKey,
-                me.__continuationKey,
-                /** @type {string} */ (me.__continuationPrimaryKey)
-            );
         }
 
         if (!me.__count) {
@@ -462,7 +441,6 @@ IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, e
                 // 4. Sort by object store position (if defined and not unique)
                 sql.push(',', util.sqlQuote(me.__valueColumnName), direction);
             }
-            sql.push('LIMIT', String(recordsToLoad));
         }
         const sqlStr = sql.join(' ');
         if (CFG.DEBUG) { console.log('[multiEntry] query', sqlStr, sqlValues); }
@@ -489,15 +467,8 @@ IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, e
                 return;
             }
 
-            // Track how far we've physically scanned, regardless of whether
-            // this batch produced any matches, so the next batch (if any)
-            // resumes after this one instead of re-scanning or stopping early.
-            const lastRawRow = /** @type {RowItemNonNull} */ (data.rows.item(data.rows.length - 1));
-            me.__continuationKey = lastRawRow[me.__keyColumnName];
-            me.__continuationPrimaryKey = lastRawRow.key;
-            if (data.rows.length < recordsToLoad) {
-                me.__multiEntryExhausted = true;
-            }
+            // Everything was loaded, so nothing is left to query after this.
+            me.__multiEntryExhausted = true;
 
             const rows = [];
             for (let i = 0; i < data.rows.length; i++) {
@@ -524,13 +495,8 @@ IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, e
             }
 
             if (rows.length === 0) {
-                if (me.__multiEntryExhausted) {
-                    if (CFG.DEBUG) { console.log('[multiEntry] Reached end of multiEntry cursor (last batch had no matches)'); }
-                    success(undefined, undefined, undefined);
-                    return;
-                }
-                if (CFG.DEBUG) { console.log('[multiEntry] batch had no matches; fetching next batch'); }
-                runQuery();
+                if (CFG.DEBUG) { console.log('[multiEntry] Reached end of multiEntry cursor (no matches)'); }
+                success(undefined, undefined, undefined);
                 return;
             }
 
@@ -1336,8 +1302,6 @@ function collectAll (source, query, count, direction, mode) {
         __count: false,
         __prefetchedIndex: -1,
         __prefetchedData: null,
-        __continuationKey: undefined,
-        __continuationPrimaryKey: undefined,
         __multiEntryExhausted: false,
         __multiEntryIndex: multiEntryIndex,
         __unique: direction.includes('unique'),

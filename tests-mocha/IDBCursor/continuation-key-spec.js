@@ -344,11 +344,13 @@ describe('Cursor and getAll continuation after a batch', function () {
                 {id: 3, tags: ['a^d', lossyC]}
             ]);
             const cursorResult = await walkCursor(getSource(db, 'tags'), {limit: 20});
-            // Each record appears once per value. The order is not checked:
-            //   the shim walks multiEntry rows in record order.
-            expect(cursorResult.toSorted((a, b) => a - b)).to.deep.equal([1, 1, 2, 2, 3, 3]);
+            // Ordered by value (numbers before strings), then primary key,
+            //   even though each record has values at two positions.
+            expect(cursorResult).to.deep.equal([1, 2, 3, 1, 2, 3]);
             const getAllResult = await promisify(getSource(db, 'tags').getAllKeys());
-            expect(getAllResult.toSorted((a, b) => a - b)).to.deep.equal([1, 1, 2, 2, 3, 3]);
+            expect(getAllResult).to.deep.equal([1, 2, 3, 1, 2, 3]);
+            const prevResult = await walkCursor(getSource(db, 'tags'), {direction: 'prev', limit: 20});
+            expect(prevResult).to.deep.equal([3, 2, 1, 3, 2, 1]);
             db.close();
         });
 
@@ -359,7 +361,7 @@ describe('Cursor and getAll continuation after a batch', function () {
                 {id: 2, tags: [lossyC]}
             ]);
             const getAllResult = await promisify(getSource(db, 'tags').getAllKeys(null, 10));
-            expect(getAllResult.toSorted((a, b) => a - b)).to.deep.equal([1, 1, 2]);
+            expect(getAllResult).to.deep.equal([1, 1, 2]);
             db.close();
         });
     });
