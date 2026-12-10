@@ -13,6 +13,20 @@ For browser or environment-specific bugs, see the final section.
 
 `blocked` and `versionchange` `IDBVersionChangeEvent` event support ([#2](https://github.com/indexeddbshim/IndexedDBShim/issues/2 across processes/browser windows
 
+### Lossy number keys
+
+Number keys are stored with 11 base-32 mantissa digits, which is fewer
+than some doubles need. For numbers such as `1764688573.503`, the stored
+key has lost some precision, so `Key.decode` returns the nearest
+representable value (here `1764688573.502999`). As a result, `cursor.key`
+and `getAllKeys()` return the decoded number, and `get`, `getKey`, `count`
+and `IDBKeyRange.only()` with the original number find nothing. Cursors
+and `getAll` still walk such rows correctly, as they resume from the
+stored key strings.
+
+Fixing this would change the stored key format (and so the order and
+compatibility of existing databases), so it is not planned.
+
 ### Task/micro-task timing (lifetime of database transaction)
 
 One micro-task issue is about the lifetime of a database transaction. With a standard WebSQL backend, the transaction is automatically committed (closes) transaction as soon as the current synchronous code finishes and the SQL queue is empty. If you use a Promise (a microtask) to do some work before your next database call, the standard WebSQL transaction closes before the Promise resolves (i.e., IndexedDB transactions [will timeout](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API/Using_IndexedDB#Adding_data_to_the_database)
