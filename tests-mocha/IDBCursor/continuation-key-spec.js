@@ -335,6 +335,33 @@ describe('Cursor and getAll continuation after a batch', function () {
             expect(getAllResult).to.deep.equal([1, 2, 3]);
             db.close();
         });
+
+        it('a multiEntry index walks across batches with several lossy and "^" values per record', async function () {
+            setPackSize(1);
+            const db = await setup({indexes: [{name: 'tags', keyPath: 'tags', multiEntry: true}]}, [
+                {id: 1, tags: ['a^b', lossyA]},
+                {id: 2, tags: ['a^c', lossyB]},
+                {id: 3, tags: ['a^d', lossyC]}
+            ]);
+            const cursorResult = await walkCursor(getSource(db, 'tags'), {limit: 20});
+            // Each record appears once per value. The order is not checked:
+            //   the shim walks multiEntry rows in record order.
+            expect(cursorResult.toSorted((a, b) => a - b)).to.deep.equal([1, 1, 2, 2, 3, 3]);
+            const getAllResult = await promisify(getSource(db, 'tags').getAllKeys());
+            expect(getAllResult.toSorted((a, b) => a - b)).to.deep.equal([1, 1, 2, 2, 3, 3]);
+            db.close();
+        });
+
+        it('a multiEntry index ends when records share a lossy value', async function () {
+            setPackSize(1);
+            const db = await setup({indexes: [{name: 'tags', keyPath: 'tags', multiEntry: true}]}, [
+                {id: 1, tags: [lossyA, lossyC]},
+                {id: 2, tags: [lossyC]}
+            ]);
+            const getAllResult = await promisify(getSource(db, 'tags').getAllKeys(null, 10));
+            expect(getAllResult.toSorted((a, b) => a - b)).to.deep.equal([1, 1, 2]);
+            db.close();
+        });
     });
 
     describe('fractional number primary keys', function () {
