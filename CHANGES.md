@@ -7,6 +7,7 @@
 - fix: escape the target key and primary key of `continue(key)` and `continuePrimaryKey(key, primaryKey)`, so that a target that contains `^` is found once the preloaded rows run out (@theblang)
 - fix: `cursor.delete()` and `cursor.update()` act on the cursor's current row by its stored primary key. Before, `delete()` deleted the first row in the cursor's range, and on a primary key that does not survive `Key.encode(Key.decode(key))`, `delete()` failed and `update()` threw a `DataError` (in-line keys) or added a second record (out-of-line keys) (@theblang)
 - fix: `cursor.delete()` on a row that is already gone now succeeds, per the spec, instead of erring
+- fix: multiEntry index cursors, `getAll`, `getAllKeys` and `getAllRecords` now return values ordered by index value across all records, not by record (they previously sorted only within each batch of rows). All rows of the index are now loaded at once
 
 ## 19.0.9
 
