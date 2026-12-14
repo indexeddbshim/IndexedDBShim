@@ -184,4 +184,39 @@ describe('IDBTransaction.abort', function () {
             };
         });
     });
+    if (!env.isNative) {
+        it('should abort with an UnknownError when the underlying SQL transaction fails', function (done) {
+            this.timeout(20000);
+            util.createDatabase('inline', function (err, db) {
+                if (err) {
+                    done(err);
+                    return;
+                }
+                const sqlDb = db.__db;
+                const origTransaction = sqlDb.transaction;
+                // Simulate the driver reporting a genuine failure of the whole SQL transaction
+                sqlDb.transaction = function (cb, errCb) {
+                    sqlDb.transaction = origTransaction;
+                    errCb(new Error('Simulated SQL transaction failure'));
+                };
+                const tx = db.transaction('inline', 'readwrite');
+                tx.onabort = function () {
+                    try {
+                        expect(tx.error.name).to.equal('UnknownError');
+                        expect(tx.error.message).to.contain('Simulated SQL transaction failure');
+                    } catch (e) {
+                        db.close();
+                        done(e);
+                        return;
+                    }
+                    db.close();
+                    done();
+                };
+                tx.oncomplete = function () {
+                    db.close();
+                    done(new Error('Transaction should have aborted, not completed'));
+                };
+            });
+        });
+    }
 });
