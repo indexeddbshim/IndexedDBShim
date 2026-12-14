@@ -35,8 +35,8 @@ export type IDBCursorFull = IDBCursor & {
     __matchedKeys: {
         [key: string]: true;
     };
-    __continuationKey: import("./Key.js").Key | undefined;
-    __continuationPrimaryKey: import("./Key.js").Key | undefined;
+    __storedKey: string | undefined;
+    __storedPrimaryKey: string | undefined;
     __multiEntryExhausted: boolean;
     __invalidateCache: () => void;
     __gotValue: boolean;
@@ -44,7 +44,9 @@ export type IDBCursorFull = IDBCursor & {
     __findBasic: (key: import("./Key.js").Key | undefined, primaryKey: import("./Key.js").Key | undefined, tx: WebSQLTransaction, success: KeySuccess, error: FindError, recordsToLoad: Integer | undefined) => void;
     __findMultiEntry: (key: import("./Key.js").Key | undefined, primaryKey: import("./Key.js").Key | undefined, tx: WebSQLTransaction, success: KeySuccess, error: FindError, recordsToLoad?: Integer) => void;
     __onsuccess: (success: SuccessArg) => SuccessCallback;
-    __decode: (rowItem: RowItemNonNull, callback: (key: import("./Key.js").Key | undefined, val: import("./Key.js").Value, primaryKey: import("./Key.js").Key | undefined, encKey?: string) => void, errback: (err: Error | DOMException) => void) => void;
+    __decode: (rowItem: RowItemNonNull, callback: (key: import("./Key.js").Key | undefined, val: import("./Key.js").Value, primaryKey: import("./Key.js").Key | undefined, encKey?: string, rowItem?: RowItemNonNull) => void, errback: (err: Error | DOMException) => void) => void;
+    __setStoredPosition: (rowItem: RowItemNonNull | undefined) => void;
+    __hasStoredKey: (rowItem: RowItemNonNull) => boolean;
     __sourceOrEffectiveObjStoreDeleted: () => void;
     __continue: (key?: import("./Key.js").Key, advanceContinue?: boolean) => void;
     __continueFinish: (key: import("./Key.js").Key | undefined, primaryKey: import("./Key.js").Key | undefined, advanceState: boolean) => void;
@@ -53,7 +55,7 @@ export type IDBCursorWithValueFull = IDBCursorFull & {
     __request: import("./IDBRequest.js").IDBRequestFull;
     value: import("./Key.js").Value;
 };
-export type KeySuccess = (k: import("./Key.js").Key | undefined, val: import("./Key.js").Value, primKey: import("./Key.js").Key | undefined) => void;
+export type KeySuccess = (k: import("./Key.js").Key | undefined, val: import("./Key.js").Value, primKey: import("./Key.js").Key | undefined, encKey?: string, rowItem?: RowItemNonNull) => void;
 export type FindError = (tx: WebSQLTransaction | Error | DOMException | (Error & {
     code?: number;
 }), err?: (Error & {
@@ -62,7 +64,7 @@ export type FindError = (tx: WebSQLTransaction | Error | DOMException | (Error &
 export type StructuredCloneValue = import("./Key.js").Value;
 export type IndexedDBKey = import("./Key.js").Key;
 export type SuccessArg = (value: StructuredCloneValue, req: import("./IDBRequest.js").IDBRequestFull) => void;
-export type SuccessCallback = (key: IndexedDBKey | undefined, value: StructuredCloneValue, primaryKey: IndexedDBKey | undefined) => void;
+export type SuccessCallback = (key: IndexedDBKey | undefined, value: StructuredCloneValue, primaryKey: IndexedDBKey | undefined, rowItem?: RowItemNonNull | undefined) => void;
 export type RowItemNonNull = {
     matchingKey: string;
     key: string;
@@ -118,8 +120,8 @@ export type GetAllOptions = {
  *   __unique: boolean,
  *   __sqlDirection: "DESC"|"ASC",
  *   __matchedKeys: {[key: string]: true},
- *   __continuationKey: import('./Key.js').Key|undefined,
- *   __continuationPrimaryKey: import('./Key.js').Key|undefined,
+ *   __storedKey: string|undefined,
+ *   __storedPrimaryKey: string|undefined,
  *   __multiEntryExhausted: boolean,
  *   __invalidateCache: () => void,
  *   __gotValue: boolean,
@@ -154,10 +156,13 @@ export type GetAllOptions = {
  *       key: import('./Key.js').Key|undefined,
  *       val: import('./Key.js').Value,
  *       primaryKey: import('./Key.js').Key|undefined,
- *       encKey?: string
+ *       encKey?: string,
+ *       rowItem?: RowItemNonNull
  *     ) => void,
  *     errback: (err: Error|DOMException) => void
  *   ) => void,
+ *   __setStoredPosition: (rowItem: RowItemNonNull|undefined) => void,
+ *   __hasStoredKey: (rowItem: RowItemNonNull) => boolean,
  *   __sourceOrEffectiveObjStoreDeleted: () => void,
  *   __continue: (key?: import('./Key.js').Key, advanceContinue?: boolean) => void,
  *   __continueFinish: (
@@ -195,7 +200,9 @@ export class IDBCursor {
      * @typedef {(
      *   k: import('./Key.js').Key|undefined,
      *   val: import('./Key.js').Value,
-     *   primKey: import('./Key.js').Key|undefined
+     *   primKey: import('./Key.js').Key|undefined,
+     *   encKey?: string,
+     *   rowItem?: RowItemNonNull
      * ) => void} KeySuccess
      */
     /**
@@ -212,7 +219,7 @@ export class IDBCursor {
      * @this {IDBCursorFull}
      * @returns {void}
      */
-    __findBasic(this: IDBCursorFull, key: undefined | import("./Key.js").Key, primaryKey: undefined | import("./Key.js").Key, tx: WebSQLTransaction, success: KeySuccess, error: FindError, recordsToLoad: Integer | undefined): void;
+    __findBasic(this: IDBCursorFull, key: undefined | import("./Key.js").Key, primaryKey: undefined | import("./Key.js").Key, tx: WebSQLTransaction, success: KeySuccess, error: FindError, recordsToLoad?: Integer | undefined): void;
     /**
      *
      * @param {undefined|import('./Key.js').Key} key
@@ -220,11 +227,10 @@ export class IDBCursor {
      * @param {WebSQLTransaction} tx
      * @param {KeySuccess} success
      * @param {FindError} error
-     * @param {Integer} [recordsToLoad]
      * @this {IDBCursorFull}
      * @returns {void}
      */
-    __findMultiEntry(this: IDBCursorFull, key: undefined | import("./Key.js").Key, primaryKey: undefined | import("./Key.js").Key, tx: WebSQLTransaction, success: KeySuccess, error: FindError, recordsToLoad?: Integer): void;
+    __findMultiEntry(this: IDBCursorFull, key: undefined | import("./Key.js").Key, primaryKey: undefined | import("./Key.js").Key, tx: WebSQLTransaction, success: KeySuccess, error: FindError): void;
     /**
      * @typedef {import('./Key.js').Value} StructuredCloneValue
      */
@@ -242,6 +248,7 @@ export class IDBCursor {
      * @param {IndexedDBKey|undefined} key
      * @param {StructuredCloneValue} value
      * @param {IndexedDBKey|undefined} primaryKey
+     * @param {RowItemNonNull} [rowItem]
      * @returns {void}
      */
     /**
@@ -265,13 +272,32 @@ export class IDBCursor {
      *   key: import('./Key.js').Key|undefined,
      *   val: import('./Key.js').Value,
      *   primaryKey: import('./Key.js').Key|undefined,
-     *   encKey?: string
+     *   encKey?: string,
+     *   rowItem?: RowItemNonNull
      * ) => void} callback
      * @param {(err: Error|DOMException) => void} error Called if stored data cannot be decoded
      * @this {IDBCursorFull}
      * @returns {void}
      */
-    __decode(this: IDBCursorFull, rowItem: RowItemNonNull, callback: (key: import("./Key.js").Key | undefined, val: import("./Key.js").Value, primaryKey: import("./Key.js").Key | undefined, encKey?: string) => void, error: (err: Error | DOMException) => void): void;
+    __decode(this: IDBCursorFull, rowItem: RowItemNonNull, callback: (key: import("./Key.js").Key | undefined, val: import("./Key.js").Value, primaryKey: import("./Key.js").Key | undefined, encKey?: string, rowItem?: RowItemNonNull) => void, error: (err: Error | DOMException) => void): void;
+    /**
+     * Records the key and primary key of the cursor's current row as SQLite
+     *   stores them. `__findBasic` resumes from them, the unique-direction
+     *   checks compare against them, and `delete()`/`update()` act on them.
+     * @param {RowItemNonNull|undefined} rowItem
+     * @this {IDBCursorFull}
+     * @returns {void}
+     */
+    __setStoredPosition(this: IDBCursorFull, rowItem: RowItemNonNull | undefined): void;
+    __storedKey: string | undefined;
+    __storedPrimaryKey: string | undefined;
+    /**
+     * Whether `rowItem` has the same stored key as the cursor's current row.
+     * @param {RowItemNonNull} rowItem
+     * @this {IDBCursorFull}
+     * @returns {boolean}
+     */
+    __hasStoredKey(this: IDBCursorFull, rowItem: RowItemNonNull): boolean;
     /**
      * @this {IDBCursorFull}
      * @returns {void}

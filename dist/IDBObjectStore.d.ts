@@ -30,10 +30,10 @@ export type IDBObjectStoreFull = IDBObjectStore & {
     __validateKeyAndValueAndCloneValue: (value: import("./Key.js").Value, key: import("./Key.js").Key | undefined, cursorUpdate: boolean) => KeyValueArray;
     __deriveKey: (tx: WebSQLTransaction, value: import("./Key.js").Value, key: import("./Key.js").Key | undefined, success: (key: import("./Key.js").Value, cn?: Integer) => void, failCb: import("./Key.js").SQLFailureCallback) => void;
     __checkIndexConstraints: (tx: WebSQLTransaction, value: import("./Key.js").Value, excludeKey: import("./Key.js").Key | Integer | undefined) => SyncPromise;
-    __insertData: (tx: WebSQLTransaction, encoded: string, value: import("./Key.js").Value, clonedKeyOrCurrentNumber: import("./Key.js").Key | Integer, oldCn: Integer | undefined, success: (clonedKeyOrCurrentNumber: import("./Key.js").Key | Integer) => void, error: (err: Error | DOMException) => void) => SyncPromise;
+    __insertData: (tx: WebSQLTransaction, encoded: string, value: import("./Key.js").Value, clonedKeyOrCurrentNumber: import("./Key.js").Key | Integer, oldCn: Integer | undefined, success: (clonedKeyOrCurrentNumber: import("./Key.js").Key | Integer) => void, error: (err: Error | DOMException) => void, storedKey?: string) => SyncPromise;
     __overwrite: (tx: WebSQLTransaction, key: import("./Key.js").Key, cb: (tx: WebSQLTransaction) => void, error: (err: (Error & {
         code?: number;
-    })) => void) => void;
+    })) => void, storedKey?: string) => void;
     __get: (query: import("./IDBIndex.js").Query, getKey?: boolean, getAll?: boolean, count?: Integer) => import("./IDBRequest.js").IDBRequestFull;
 };
 export type KeyValueArray = [import("./Key.js").Key | undefined, import("./Key.js").Value];
@@ -112,10 +112,12 @@ declare class IDBObjectStore {
      *   clonedKeyOrCurrentNumber: import('./Key.js').Key|Integer
      * ) => void} success
      * @param {(err: Error|DOMException) => void} error
+     * @param {string} [storedKey] The key as SQLite stores it, to bind in place
+     *   of the encoding of `clonedKeyOrCurrentNumber` (see `__storingRecordObjectStore`)
      * @this {IDBObjectStoreFull}
      * @returns {SyncPromise}
      */
-    __insertData(this: IDBObjectStoreFull, tx: WebSQLTransaction, encoded: string, value: import("./Key.js").Value, clonedKeyOrCurrentNumber: import("./Key.js").Key | Integer, oldCn: Integer | undefined, success: (clonedKeyOrCurrentNumber: import("./Key.js").Key | Integer) => void, error: (err: Error | DOMException) => void): SyncPromise;
+    __insertData(this: IDBObjectStoreFull, tx: WebSQLTransaction, encoded: string, value: import("./Key.js").Value, clonedKeyOrCurrentNumber: import("./Key.js").Key | Integer, oldCn: Integer | undefined, success: (clonedKeyOrCurrentNumber: import("./Key.js").Key | Integer) => void, error: (err: Error | DOMException) => void, storedKey?: string): SyncPromise;
     /**
      *
      * @param {import('./Key.js').Value} value
@@ -137,12 +139,14 @@ declare class IDBObjectStore {
      * @param {import('./Key.js').Key} key
      * @param {(tx: WebSQLTransaction) => void} cb
      * @param {(err: (Error & {code?: number})) => void} error
+     * @param {string} [storedKey] The key as SQLite stores it, to bind in place
+     *   of the encoding of `key` (see `__storingRecordObjectStore`)
      * @this {IDBObjectStoreFull}
      * @returns {void}
      */
     __overwrite(this: IDBObjectStoreFull, tx: WebSQLTransaction, key: import("./Key.js").Key, cb: (tx: WebSQLTransaction) => void, error: (err: (Error & {
         code?: number;
-    })) => void): void;
+    })) => void, storedKey?: string): void;
     /**
      *
      * @param {import('./IDBIndex.js').Query} query
@@ -283,13 +287,15 @@ declare namespace IDBObjectStore {
      *     clonedKeyOrCurrentNumber: import('./Key.js').Key|Integer,
      *     oldCn: Integer|undefined,
      *     success: (clonedKeyOrCurrentNumber: import('./Key.js').Key|Integer) => void,
-     *     error: (err: Error|DOMException) => void
+     *     error: (err: Error|DOMException) => void,
+     *     storedKey?: string
      *   ) => SyncPromise,
      *   __overwrite: (
      *     tx: WebSQLTransaction,
      *     key: import('./Key.js').Key,
      *     cb: (tx: WebSQLTransaction) => void,
-     *     error: (err: (Error & {code?: number})) => void
+     *     error: (err: (Error & {code?: number})) => void,
+     *     storedKey?: string
      *   ) => void,
      *   __get: (
      *     query: import('./IDBIndex.js').Query,
