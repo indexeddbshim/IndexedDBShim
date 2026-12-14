@@ -1,4 +1,4 @@
-/*! indexeddbshim - v19.0.9 - 12/3/2026 */
+/*! indexeddbshim - v19.0.9 - 12/14/2026 */
 
 (function (global, factory) {
   typeof exports === 'object' && typeof module !== 'undefined' ? module.exports = factory() :
@@ -83,30 +83,33 @@
       throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
     }
     var a,
-      u,
-      i = true;
+      i,
+      u = true;
     return {
       s: function () {
         n = n.call(e);
       },
       n: function () {
-        i = true;
+        u = true;
         var r = n.next();
         return r.done ? {
           done: true
         } : {
           value: r.value,
-          done: i = false
+          done: u = false
         };
       },
       e: function (r) {
-        a = true, u = r;
+        a = true, i = r;
       },
       f: function () {
         try {
-          i || null == n.return || n.return();
+          if (!u && null != n.return) {
+            var r = n.return();
+            if (Object(r) !== r) throw TypeError("iterator result is not an object");
+          }
         } finally {
-          if (a) throw u;
+          if (a) throw i;
         }
       }
     };
@@ -347,14 +350,9 @@
     return m === t ? _arrayLikeToArray(t) : m || _unsupportedIterableToArray(t) || _nonIterableSpread();
   }
   function _toPrimitive(t, e) {
-    if ("object" != typeof t || !t) return t;
-    var r;
-    if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
-      var i = r.call(t, e);
-      if ("object" != typeof i) return i;
-      throw new TypeError("@@toPrimitive must return a primitive value.");
-    }
-    return ("string" === e ? String : Number)(t);
+    if ("object" != typeof t && "function" != typeof t || !t) return t;
+    for (var i, o, r = _toPrimitive.call, n = "undefined" != typeof Symbol && null != (i = t[Symbol.toPrimitive]), f = n ? 1 : 2; f--;) if ((n || "function" == typeof (i = "string" === e == !f ? t.valueOf : t.toString)) && ("object" != typeof (o = n ? r.call(i, t, e || "default") : r.call(i, t)) && "function" != typeof o || !o)) return o;
+    throw new TypeError(n ? "@@toPrimitive must return a primitive value." : "Cannot convert object to primitive value");
   }
   function _toPropertyKey(r) {
     var o = _toPrimitive(r, "string");
@@ -9835,13 +9833,15 @@
    *     clonedKeyOrCurrentNumber: import('./Key.js').Key|Integer,
    *     oldCn: Integer|undefined,
    *     success: (clonedKeyOrCurrentNumber: import('./Key.js').Key|Integer) => void,
-   *     error: (err: Error|DOMException) => void
+   *     error: (err: Error|DOMException) => void,
+   *     storedKey?: string
    *   ) => SyncPromise,
    *   __overwrite: (
    *     tx: WebSQLTransaction,
    *     key: import('./Key.js').Key,
    *     cb: (tx: WebSQLTransaction) => void,
-   *     error: (err: (Error & {code?: number})) => void
+   *     error: (err: (Error & {code?: number})) => void,
+   *     storedKey?: string
    *   ) => void,
    *   __get: (
    *     query: import('./IDBIndex.js').Query,
@@ -10328,10 +10328,12 @@
    *   clonedKeyOrCurrentNumber: import('./Key.js').Key|Integer
    * ) => void} success
    * @param {(err: Error|DOMException) => void} error
+   * @param {string} [storedKey] The key as SQLite stores it, to bind in place
+   *   of the encoding of `clonedKeyOrCurrentNumber` (see `__storingRecordObjectStore`)
    * @this {IDBObjectStoreFull}
    * @returns {SyncPromise}
    */
-  IDBObjectStore.prototype.__insertData = function (tx, encoded, value, clonedKeyOrCurrentNumber, oldCn, success, error) {
+  IDBObjectStore.prototype.__insertData = function (tx, encoded, value, clonedKeyOrCurrentNumber, oldCn, success, error, storedKey) {
     var me = this;
     // The `ConstraintError` to occur for `add` upon a duplicate will occur naturally in attempting an insert
     // We process the index information first as it will stored in the same table as the store
@@ -10418,7 +10420,7 @@
         // Key.convertValueToKey(primaryKey); // Already run
         sqlStart.push(sqlQuote('key'), ',');
         sqlEnd.push('?,');
-        insertSqlValues.push(escapeSQLiteStatement(/** @type {string} */_encode(clonedKeyOrCurrentNumber)));
+        insertSqlValues.push(storedKey !== null && storedKey !== void 0 ? storedKey : escapeSQLiteStatement(/** @type {string} */_encode(clonedKeyOrCurrentNumber)));
       }
       Object.entries(paramMap).forEach(function (_ref) {
         var _ref2 = _slicedToArray(_ref, 2),
@@ -10531,16 +10533,18 @@
    * @param {import('./Key.js').Key} key
    * @param {(tx: WebSQLTransaction) => void} cb
    * @param {(err: (Error & {code?: number})) => void} error
+   * @param {string} [storedKey] The key as SQLite stores it, to bind in place
+   *   of the encoding of `key` (see `__storingRecordObjectStore`)
    * @this {IDBObjectStoreFull}
    * @returns {void}
    */
-  IDBObjectStore.prototype.__overwrite = function (tx, key, cb, error) {
+  IDBObjectStore.prototype.__overwrite = function (tx, key, cb, error, storedKey) {
     var me = this;
     // First try to delete if the record exists
     // Key.convertValueToKey(key); // Already run
     var sql = 'DELETE FROM ' + escapeStoreNameForSQL(me.__currentName) + ' WHERE "key" = ?';
-    var encodedKey = /** @type {string} */_encode(key);
-    tx.executeSql(sql, [escapeSQLiteStatement(encodedKey)], function (tx, data) {
+    var sqlKey = storedKey !== null && storedKey !== void 0 ? storedKey : escapeSQLiteStatement(/** @type {string} */_encode(key));
+    tx.executeSql(sql, [sqlKey], function (tx, data) {
       if (CFG.DEBUG) {
         console.log('Did the row with the', key, 'exist?', data.rowsAffected);
       }
@@ -10562,9 +10566,15 @@
    * @param {boolean} noOverwrite
    * @returns {void}
    */
-  IDBObjectStore.__storingRecordObjectStore = function (request, store, invalidateCache, value, noOverwrite /* , key */) {
+  IDBObjectStore.__storingRecordObjectStore = function (request, store, invalidateCache, value, noOverwrite /* , key, storedKey */) {
     // eslint-disable-next-line prefer-rest-params -- API
     var key = arguments[5];
+    // Only `IDBCursor.prototype.update` passes this: the key of the record
+    //   to replace, as SQLite stores it. The encoding of `key`, which the
+    //   cursor decoded, can differ from it (e.g., for `1764688573.503`), and
+    //   would then miss the row and store the record under another key.
+    // eslint-disable-next-line prefer-rest-params -- API
+    var storedKey = /** @type {string|undefined} */arguments[6];
     /** @type {import('./IDBTransaction.js').IDBTransactionFull} */
     store.transaction.__pushToQueue(request, function (tx, args, success, error) {
       store.__deriveKey(tx, value, key, function (clonedKeyOrCurrentNumberRaw, oldCn) {
@@ -10583,7 +10593,7 @@
                 });
               }
               success.apply(void 0, arguments);
-            }, error);
+            }, error, storedKey);
           }
           if (!noOverwrite) {
             // Validate unique index constraints *before* `__overwrite`
@@ -10592,7 +10602,7 @@
             //   the record it was trying to replace (see
             //   `idbobjectstore-put-unique-index-constraint-is-atomic.any.js`).
             store.__checkIndexConstraints(tx, value, clonedKeyOrCurrentNumber).then(function () {
-              store.__overwrite(tx, clonedKeyOrCurrentNumber, insert, error);
+              store.__overwrite(tx, clonedKeyOrCurrentNumber, insert, error, storedKey);
               return undefined;
               /**
                * @param {Error|DOMException} err
@@ -12897,8 +12907,8 @@
    *   __unique: boolean,
    *   __sqlDirection: "DESC"|"ASC",
    *   __matchedKeys: {[key: string]: true},
-   *   __continuationKey: import('./Key.js').Key|undefined,
-   *   __continuationPrimaryKey: import('./Key.js').Key|undefined,
+   *   __storedKey: string|undefined,
+   *   __storedPrimaryKey: string|undefined,
    *   __multiEntryExhausted: boolean,
    *   __invalidateCache: () => void,
    *   __gotValue: boolean,
@@ -12933,10 +12943,13 @@
    *       key: import('./Key.js').Key|undefined,
    *       val: import('./Key.js').Value,
    *       primaryKey: import('./Key.js').Key|undefined,
-   *       encKey?: string
+   *       encKey?: string,
+   *       rowItem?: RowItemNonNull
    *     ) => void,
    *     errback: (err: Error|DOMException) => void
    *   ) => void,
+   *   __setStoredPosition: (rowItem: RowItemNonNull|undefined) => void,
+   *   __hasStoredKey: (rowItem: RowItemNonNull) => boolean,
    *   __sourceOrEffectiveObjStoreDeleted: () => void,
    *   __continue: (key?: import('./Key.js').Key, advanceContinue?: boolean) => void,
    *   __continueFinish: (
@@ -13006,6 +13019,8 @@
     });
     this.__key = undefined;
     this.__primaryKey = undefined;
+    this.__storedKey = undefined;
+    this.__storedPrimaryKey = undefined;
     this.__store = store;
     this.__range = range;
     this.__request = IDBRequest.__createInstance();
@@ -13017,8 +13032,6 @@
     this.__valueDecoder = this.__keyOnly ? Key : Sca;
     this.__count = Boolean(count);
     this.__prefetchedIndex = -1;
-    this.__continuationKey = undefined;
-    this.__continuationPrimaryKey = undefined;
     this.__multiEntryExhausted = false;
     this.__multiEntryIndex = this.__indexSource ? 'multiEntry' in source && source.multiEntry : false;
     this.__unique = this.direction.includes('unique');
@@ -13065,7 +13078,7 @@
    */
   IDBCursor.prototype.__find = function (key, primaryKey, tx, success, error, recordsToLoad) {
     if (this.__multiEntryIndex) {
-      this.__findMultiEntry(key, primaryKey, tx, success, error, recordsToLoad);
+      this.__findMultiEntry(key, primaryKey, tx, success, error);
     } else {
       this.__findBasic(key, primaryKey, tx, success, error, recordsToLoad);
     }
@@ -13075,7 +13088,9 @@
    * @typedef {(
    *   k: import('./Key.js').Key|undefined,
    *   val: import('./Key.js').Value,
-   *   primKey: import('./Key.js').Key|undefined
+   *   primKey: import('./Key.js').Key|undefined,
+   *   encKey?: string,
+   *   rowItem?: RowItemNonNull
    * ) => void} KeySuccess
    */
 
@@ -13094,9 +13109,8 @@
    * @this {IDBCursorFull}
    * @returns {void}
    */
-  IDBCursor.prototype.__findBasic = function (key, primaryKey, tx, success, error, recordsToLoad) {
-    var continueCall = recordsToLoad !== undefined;
-    recordsToLoad || (recordsToLoad = 1);
+  IDBCursor.prototype.__findBasic = function (key, primaryKey, tx, success, error) {
+    var recordsToLoad = arguments.length > 5 && arguments[5] !== undefined ? arguments[5] : 1;
     var me = this;
     var quotedKeyColumnName = sqlQuote(me.__keyColumnName);
     var quotedKey = sqlQuote('key');
@@ -13110,18 +13124,25 @@
     // Determine the ORDER BY direction based on the cursor.
     var direction = me.__sqlDirection;
     var op = direction === 'ASC' ? '>' : '<';
+
+    // The targets of `continue(key)` and `continuePrimaryKey()` are escaped
+    //   to match the stored strings (e.g., `^` -> `^^`).
     if (primaryKey !== undefined) {
       sql.push('AND', quotedKey, op + '= ?');
       // Key.convertValueToKey(primaryKey); // Already checked by `continuePrimaryKey`
-      sqlValues.push(/** @type {string} */_encode(primaryKey));
+      sqlValues.push(escapeSQLiteStatement(/** @type {string} */_encode(primaryKey)));
     }
     if (key !== undefined) {
       sql.push('AND', quotedKeyColumnName, op + '= ?');
       // Key.convertValueToKey(key); // Already checked by `continue` or `continuePrimaryKey`
-      sqlValues.push(/** @type {string} */_encode(key));
-    } else if (continueCall && me.__key !== undefined) {
-      // Key.convertValueToKey(me.__key); // Already checked when stored
-      if (!me.__unique && me.__keyColumnName !== 'key' && me.__primaryKey !== undefined) {
+      sqlValues.push(escapeSQLiteStatement(/** @type {string} */_encode(key)));
+    } else if (me.__storedKey !== undefined) {
+      // Resume from the key (and primary key) of the last row as SQLite
+      //   stores them, not from `Key.encode(me.__key)`: the stored strings
+      //   are escaped, and some numbers (e.g., `1764688573.503`) re-encode
+      //   one step lower after a decode, which re-admits the last row
+      //   forever.
+      if (!me.__unique && me.__keyColumnName !== 'key' && me.__storedPrimaryKey !== undefined) {
         // A plain `continue()` on a non-unique index cursor must find
         //   the next record strictly after the (key, primaryKey) pair
         //   this cursor last returned -- a scalar `key > lastKey` alone
@@ -13135,10 +13156,10 @@
         //   past its own last position." Comparing the full tuple (via
         //   this OR) against both key and primary key resolves both.
         sql.push('AND (', quotedKeyColumnName, op, '?', 'OR (', quotedKeyColumnName, '= ?', 'AND', quotedKey, op, '?))');
-        sqlValues.push(/** @type {string} */_encode(me.__key), /** @type {string} */_encode(me.__key), /** @type {string} */_encode(me.__primaryKey));
+        sqlValues.push(me.__storedKey, me.__storedKey, me.__storedPrimaryKey);
       } else {
         sql.push('AND', quotedKeyColumnName, op + ' ?');
-        sqlValues.push(/** @type {string} */_encode(me.__key));
+        sqlValues.push(me.__storedKey);
       }
     }
     if (!me.__count) {
@@ -13201,12 +13222,10 @@
    * @param {WebSQLTransaction} tx
    * @param {KeySuccess} success
    * @param {FindError} error
-   * @param {Integer} [recordsToLoad]
    * @this {IDBCursorFull}
    * @returns {void}
    */
   IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, error) {
-    var recordsToLoad = arguments.length > 5 && arguments[5] !== undefined ? arguments[5] : 1;
     var me = this;
     if (me.__multiEntryExhausted) {
       if (CFG.DEBUG) {
@@ -13223,12 +13242,11 @@
     var op = direction === 'ASC' ? '>' : '<';
 
     /**
-     * Runs (and, if a batch of underlying rows produces no matching
-     * multi-entry values, repeatedly re-runs) the query for the next batch
-     * of underlying rows, advancing `me.__continuationKey`/
-     * `me.__continuationPrimaryKey` (tracking the last *physical* row
-     * scanned) each time, until either some matches are found or the
-     * underlying table is exhausted.
+     * Loads all the underlying rows at once (and, below, expands and sorts
+     * their multi-entry values together), as the order of the cursor is by
+     * matching value, which can differ from the order of the rows: a row
+     * with several values spans several positions of the cursor, so
+     * batching (and sorting per batch) by row would misorder the results.
      * @returns {void}
      */
     function runQuery() {
@@ -13245,21 +13263,12 @@
       if (primaryKey !== undefined) {
         sql.push('AND', quotedKey, op + '= ?');
         // Key.convertValueToKey(primaryKey); // Already checked by `continuePrimaryKey`
-        sqlValues.push(/** @type {string} */_encode(primaryKey));
+        sqlValues.push(escapeSQLiteStatement(/** @type {string} */_encode(primaryKey)));
       }
       if (key !== undefined) {
         sql.push('AND', quotedKeyColumnName, op + '= ?');
         // Key.convertValueToKey(key); // Already checked by `continue` or `continuePrimaryKey`
-        sqlValues.push(/** @type {string} */_encode(key));
-      } else if (me.__continuationKey !== undefined) {
-        // Resume from the last underlying (physical) row we scanned, not
-        // from the last *matching* multi-entry value (which lives in a
-        // different key-space than the raw index column and cannot be
-        // reliably compared against it, e.g. for array index keys).
-        sql.push('AND (', quotedKeyColumnName, op, '?', 'OR (', quotedKeyColumnName, '= ?', 'AND', quotedKey, op, '?))');
-        var encodedContinuationKey = /** @type {string} */
-        _encode(me.__continuationKey, true);
-        sqlValues.push(encodedContinuationKey, encodedContinuationKey, /** @type {string} */_encode(me.__continuationPrimaryKey));
+        sqlValues.push(escapeSQLiteStatement(/** @type {string} */_encode(key)));
       }
       if (!me.__count) {
         // 1. Sort by key
@@ -13277,7 +13286,6 @@
           // 4. Sort by object store position (if defined and not unique)
           sql.push(',', sqlQuote(me.__valueColumnName), direction);
         }
-        sql.push('LIMIT', String(recordsToLoad));
       }
       var sqlStr = sql.join(' ');
       if (CFG.DEBUG) {
@@ -13305,15 +13313,8 @@
           return;
         }
 
-        // Track how far we've physically scanned, regardless of whether
-        // this batch produced any matches, so the next batch (if any)
-        // resumes after this one instead of re-scanning or stopping early.
-        var lastRawRow = /** @type {RowItemNonNull} */data.rows.item(data.rows.length - 1);
-        me.__continuationKey = _decode(lastRawRow[me.__keyColumnName], true);
-        me.__continuationPrimaryKey = _decode(lastRawRow.key);
-        if (data.rows.length < recordsToLoad) {
-          me.__multiEntryExhausted = true;
-        }
+        // Everything was loaded, so nothing is left to query after this.
+        me.__multiEntryExhausted = true;
         var rows = [];
         for (var _i = 0; _i < data.rows.length; _i++) {
           var _rowItem = /** @type {RowItemNonNull} */data.rows.item(_i);
@@ -13341,17 +13342,10 @@
           }
         }
         if (rows.length === 0) {
-          if (me.__multiEntryExhausted) {
-            if (CFG.DEBUG) {
-              console.log('[multiEntry] Reached end of multiEntry cursor (last batch had no matches)');
-            }
-            success(undefined, undefined, undefined);
-            return;
-          }
           if (CFG.DEBUG) {
-            console.log('[multiEntry] batch had no matches; fetching next batch');
+            console.log('[multiEntry] Reached end of multiEntry cursor (no matches)');
           }
-          runQuery();
+          success(undefined, undefined, undefined);
           return;
         }
         var reverse = me.direction.indexOf('prev') === 0;
@@ -13433,6 +13427,7 @@
    * @param {IndexedDBKey|undefined} key
    * @param {StructuredCloneValue} value
    * @param {IndexedDBKey|undefined} primaryKey
+   * @param {RowItemNonNull} [rowItem]
    * @returns {void}
    */
 
@@ -13444,7 +13439,7 @@
    */
   IDBCursor.prototype.__onsuccess = function (success) {
     var me = this;
-    return function (key, value, primaryKey) {
+    return function (key, value, primaryKey, rowItem) {
       if (me.__count) {
         success(value, me.__request);
       } else {
@@ -13453,6 +13448,7 @@
         }
         me.__key = key === undefined ? null : key;
         me.__primaryKey = primaryKey === undefined ? null : primaryKey;
+        me.__setStoredPosition(rowItem);
         me.__value = value === undefined ? null : value;
         var result = key === undefined ? null : me;
         success(result, me.__request);
@@ -13475,7 +13471,8 @@
    *   key: import('./Key.js').Key|undefined,
    *   val: import('./Key.js').Value,
    *   primaryKey: import('./Key.js').Key|undefined,
-   *   encKey?: string
+   *   encKey?: string,
+   *   rowItem?: RowItemNonNull
    * ) => void} callback
    * @param {(err: Error|DOMException) => void} error Called if stored data cannot be decoded
    * @this {IDBCursorFull}
@@ -13508,7 +13505,37 @@
       error(createDOMException('UnknownError', 'Stored value could not be decoded.'));
       return;
     }
-    callback(key, val, primaryKey, encKey /* , encVal, encPrimaryKey */);
+    callback(key, val, primaryKey, encKey, rowItem);
+  };
+
+  /**
+   * Records the key and primary key of the cursor's current row as SQLite
+   *   stores them. `__findBasic` resumes from them, the unique-direction
+   *   checks compare against them, and `delete()`/`update()` act on them.
+   * @param {RowItemNonNull|undefined} rowItem
+   * @this {IDBCursorFull}
+   * @returns {void}
+   */
+  IDBCursor.prototype.__setStoredPosition = function (rowItem) {
+    if (rowItem) {
+      // The local (with its cast) avoids a TS circular-inference error.
+      var keyColumnName = /** @type {string} */this.__keyColumnName;
+      this.__storedKey = rowItem[keyColumnName];
+      this.__storedPrimaryKey = rowItem.key;
+    } else {
+      this.__storedKey = undefined;
+      this.__storedPrimaryKey = undefined;
+    }
+  };
+
+  /**
+   * Whether `rowItem` has the same stored key as the cursor's current row.
+   * @param {RowItemNonNull} rowItem
+   * @this {IDBCursorFull}
+   * @returns {boolean}
+   */
+  IDBCursor.prototype.__hasStoredKey = function (rowItem) {
+    return rowItem[this.__keyColumnName] === this.__storedKey;
   };
 
   /**
@@ -13578,13 +13605,16 @@
        * @param {import('./Key.js').Key|undefined} k
        * @param {import('./Key.js').Value} val
        * @param {import('./Key.js').Key|undefined} primKey
+       * @param {string} [encKey]
+       * @param {RowItemNonNull} [rowItem]
        * @returns {void}
        */
-      function triggerSuccess(k, val, primKey) {
+      function triggerSuccess(k, val, primKey, encKey, rowItem) {
         if (advanceState) {
           if (me.__advanceCount && me.__advanceCount >= 2 && k !== undefined) {
             me.__advanceCount--;
             me.__key = k;
+            me.__setStoredPosition(rowItem);
             me.__sourceOrEffectiveObjStoreDeleted();
             // This is an internal continuation step within a single
             //   `advance()` call, not a fresh user-facing dispatch --
@@ -13613,13 +13643,13 @@
           }
           me.__advanceCount = undefined;
         }
-        me.__onsuccess(success)(k, val, primKey);
+        me.__onsuccess(success)(k, val, primKey, rowItem);
       }
       if (me.__prefetchedData) {
         // We have pre-loaded data for the cursor
         me.__prefetchedIndex++;
         if (me.__prefetchedIndex < me.__prefetchedData.length) {
-          me.__decode(/** @type {RowItemNonNull} */me.__prefetchedData.item(me.__prefetchedIndex), function (k, val, primKey, encKey) {
+          me.__decode(/** @type {RowItemNonNull} */me.__prefetchedData.item(me.__prefetchedIndex), function (k, val, primKey, encKey, rowItem) {
             /**
              * @returns {void}
              */
@@ -13627,7 +13657,7 @@
               if (key === undefined) {
                 // No target key to compare against -- always accept the next
                 //   prefetched record, regardless of direction.
-                triggerSuccess(k, val, primKey);
+                triggerSuccess(k, val, primKey, encKey, rowItem);
                 return;
               }
               // `cmp(k, key) > 0` ("has this record passed the target key?")
@@ -13640,7 +13670,7 @@
               var passedKey = isPrev ? keyCmp < 0 : keyCmp > 0;
               var atKey = keyCmp === 0;
               if (passedKey || atKey && (me.__unique || primaryKey === undefined || (isPrev ? cmp(primKey, primaryKey) <= 0 : cmp(primKey, primaryKey) >= 0))) {
-                triggerSuccess(k, val, primKey);
+                triggerSuccess(k, val, primKey, encKey, rowItem);
                 return;
               }
               // @ts-expect-error Todo: Our bug to fix
@@ -13660,7 +13690,7 @@
               });
               return;
             }
-            if (me.__unique && !me.__multiEntryIndex && encKey === _encode(me.key, me.__multiEntryIndex)) {
+            if (me.__unique && !me.__multiEntryIndex && me.__hasStoredKey(/** @type {RowItemNonNull} */rowItem)) {
               // @ts-expect-error Todo: Our bug to fix
               runContinuationSafely(function () {
                 return cursorContinue(tx, args, success, error);
@@ -13796,6 +13826,9 @@
     }
     var request = /** @type {import('./IDBTransaction.js').IDBTransactionFull} */me.__store.transaction.__createRequest(me);
     var key = me.primaryKey;
+    // The record is replaced under the stored primary key of the current
+    //   row, as `Key.encode(key)` can differ from it (see `__findBasic`).
+    var storedPrimaryKey = /** @type {string} */me.__storedPrimaryKey;
 
     /**
      * @param {import('./Key.js').Value} clonedValue
@@ -13811,14 +13844,16 @@
       //   iteration" in idbcursor_update_index.any.js).
       // eslint-disable-next-line jsdoc/ts-ban-ts-comment -- TS 6/7
       // @ts-ignore -- API (not erring in TS 6)
-      IDBObjectStore.__storingRecordObjectStore(request, me.__store, true, clonedValue, false, key);
+      IDBObjectStore.__storingRecordObjectStore(request, me.__store, true, clonedValue, false, key, storedPrimaryKey);
     }
     if (me.__store.keyPath !== null) {
       var _me$__store$__validat = me.__store.__validateKeyAndValueAndCloneValue(valueToUpdate, undefined, true),
         _me$__store$__validat2 = _slicedToArray(_me$__store$__validat, 2),
         evaluatedKey = _me$__store$__validat2[0],
         clonedValue = _me$__store$__validat2[1];
-      if (cmp(me.primaryKey, evaluatedKey) !== 0) {
+      // Compare the stored strings: `me.primaryKey` is decoded, and may
+      //   not equal the key it was stored from.
+      if (escapeSQLiteStatement(/** @type {string} */_encode(evaluatedKey)) !== storedPrimaryKey) {
         throw createDOMException('DataError', 'The key of the supplied value to `update` is not equal to the cursor\'s effective key');
       }
       // eslint-disable-next-line unicorn/prefer-hoisting-branch-code -- Different
@@ -13846,47 +13881,31 @@
     if (me.__keyOnly) {
       throw createDOMException('InvalidStateError', 'This cursor method cannot be called when the key only flag has been set.');
     }
+    // Read now, as the cursor may have moved on when the queued request
+    //   runs. Bound as is, as `Key.encode(me.primaryKey)` can differ from
+    //   it (see `__findBasic`).
+    var storedPrimaryKey = /** @type {string} */me.__storedPrimaryKey;
     return /** @type {import('./IDBTransaction.js').IDBTransactionFull} */this.__store.transaction.__addToTransactionQueue(function cursorDelete(tx, args, success, error) {
-      me.__find(undefined, undefined, tx, /** @type {KeySuccess} */
-      function (key, value, primaryKey) {
-        var sql = 'DELETE FROM  ' + escapeStoreNameForSQL(me.__store.__currentName) + ' WHERE "key" = ?';
-        if (CFG.DEBUG) {
-          console.log(sql, key, primaryKey);
-        }
-        // Key.convertValueToKey(primaryKey); // Already checked when entered
-        tx.executeSql(sql, [escapeSQLiteStatement(/** @type {string} */_encode(primaryKey))], function (tx, data) {
-          if (data.rowsAffected === 1) {
-            // We don't invalidate the cache (as we don't access it anymore
-            //    and it will set the index off)
-            success(undefined);
-            /* c8 ignore start -- Defensive: `__find` (invoked just above) has
-               already confirmed a row exists for this primary key within the
-               same transaction queue, so `rowsAffected` should always be 1 in
-               normal usage. This branch would only be reached if the underlying
-               row were removed by another request queued in the same
-               transaction between `__find`'s check and this DELETE actually
-               running (e.g. deleting the same record directly via the object
-               store while a cursor over it is mid-iteration); attempts to
-               construct such a scenario instead trigger a transaction abort
-               (`AbortError`) before this callback ever runs, since the default
-               action of an unhandled request error is to abort the
-               transaction. */
-          } else {
-            // @ts-expect-error Apparently ok
-            error('No rows with key found' + key);
-          }
-          /* c8 ignore stop -- see comment above */
-        },
-        /* c8 ignore start -- Defensive: guards against an unexpected SQLite
-           execution error (e.g. I/O error, corruption) while deleting the
-           current row; not reliably reproducible without mocking the SQL
-           layer. */
-        function (tx, data) {
-          error(data);
-          return false;
-        });
-        /* c8 ignore stop -- see comment above */
-      }, error);
+      var sql = 'DELETE FROM  ' + escapeStoreNameForSQL(me.__store.__currentName) + ' WHERE "key" = ?';
+      if (CFG.DEBUG) {
+        console.log(sql, storedPrimaryKey);
+      }
+      tx.executeSql(sql, [storedPrimaryKey], function () {
+        // Per the spec, deleting a row that is already gone (e.g.,
+        //   deleted through the object store after the cursor reached
+        //   it) succeeds. We don't invalidate the cache (as we don't
+        //   access it anymore and it will set the index off).
+        success(undefined);
+      },
+      /* c8 ignore start -- Defensive: guards against an unexpected SQLite
+         execution error (e.g. I/O error, corruption) while deleting the
+         current row; not reliably reproducible without mocking the SQL
+         layer. */
+      function (tx, data) {
+        error(data);
+        return false;
+      });
+      /* c8 ignore stop -- see comment above */
     }, undefined, me);
   };
   IDBCursor.prototype[Symbol.toStringTag] = 'IDBCursorPrototype';
@@ -14117,13 +14136,12 @@
       __count: false,
       __prefetchedIndex: -1,
       __prefetchedData: null,
-      __continuationKey: undefined,
-      __continuationPrimaryKey: undefined,
       __multiEntryExhausted: false,
       __multiEntryIndex: multiEntryIndex,
       __unique: direction.includes('unique'),
       __sqlDirection: ['prev', 'prevunique'].includes(direction) ? 'DESC' : 'ASC',
-      __key: undefined
+      __storedKey: undefined,
+      __storedPrimaryKey: undefined
     });
     // `direction` (unlike the `__`-prefixed internals above) is exposed as a
     //   readonly getter on `IDBCursor.prototype` (via `defineReadonlyOuterInterface`)
@@ -14143,14 +14161,19 @@
        * @param {import('./Key.js').Key} k
        * @param {import('./Key.js').Value} val
        * @param {import('./Key.js').Key} primKey
+       * @param {string} [encKey]
+       * @param {RowItemNonNull} [rowItem]
        * @returns {void}
        */
-      function acceptOrFinish(k, val, primKey) {
+      function acceptOrFinish(k, val, primKey, encKey, rowItem) {
         if (k === undefined) {
           success(results);
           return;
         }
-        state.__key = k;
+        // `__findBasic` resumes the next batch from this position. On a
+        //   non-unique index it compares the primary key too, so rows
+        //   tied on the last key of a batch are not skipped.
+        state.__setStoredPosition(rowItem);
         switch (mode) {
           case 'key':
             results.push(primKey);
@@ -14181,20 +14204,21 @@
              * @param {import('./Key.js').Value} val
              * @param {import('./Key.js').Key} primKey
              * @param {string} [encKey]
+             * @param {RowItemNonNull} [rowItem]
              * @returns {void}
              */
-            function (k, val, primKey, encKey) {
+            function (k, val, primKey, encKey, rowItem) {
               if (state.__multiEntryIndex && state.__unique && encKey === undefined) {
                 // `__decode` already saw this matching key (tracked
                 //   via `__matchedKeys`) and signaled a skip.
                 runContinuationSafely(step);
                 return;
               }
-              if (state.__unique && !state.__multiEntryIndex && encKey === _encode(state.__key, state.__multiEntryIndex)) {
+              if (state.__unique && !state.__multiEntryIndex && state.__hasStoredKey(/** @type {RowItemNonNull} */rowItem)) {
                 runContinuationSafely(step);
                 return;
               }
-              acceptOrFinish(k, val, primKey);
+              acceptOrFinish(k, val, primKey, encKey, rowItem);
             }, error);
             return;
           }

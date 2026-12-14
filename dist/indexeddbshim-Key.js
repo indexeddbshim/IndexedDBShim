@@ -1,4 +1,4 @@
-/*! indexeddbshim - v19.0.9 - 12/3/2026 */
+/*! indexeddbshim - v19.0.9 - 12/14/2026 */
 
 (function (global, factory) {
   typeof exports === 'object' && typeof module !== 'undefined' ? factory(exports) :
@@ -37,30 +37,33 @@
       throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
     }
     var a,
-      u,
-      i = true;
+      i,
+      u = true;
     return {
       s: function () {
         n = n.call(e);
       },
       n: function () {
-        i = true;
+        u = true;
         var r = n.next();
         return r.done ? {
           done: true
         } : {
           value: r.value,
-          done: i = false
+          done: u = false
         };
       },
       e: function (r) {
-        a = true, u = r;
+        a = true, i = r;
       },
       f: function () {
         try {
-          i || null == n.return || n.return();
+          if (!u && null != n.return) {
+            var r = n.return();
+            if (Object(r) !== r) throw TypeError("iterator result is not an object");
+          }
         } finally {
-          if (a) throw u;
+          if (a) throw i;
         }
       }
     };
