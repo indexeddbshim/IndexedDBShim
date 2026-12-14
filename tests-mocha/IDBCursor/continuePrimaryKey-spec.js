@@ -360,4 +360,119 @@ describe('IDBCursor.continuePrimaryKey', function () {
             };
         });
     });
+    describe('multiEntry cursor requery after cache invalidation', function () {
+        /**
+         * @param {string} name
+         * @param {(cursor: IDBCursorWithValue, store: IDBObjectStore) => void} onFirst
+         * @param {(cursor: IDBCursorWithValue|null) => void} onNext
+         * @param {() => void} done
+         * @param {IDBCursorDirection} [direction]
+         * @returns {void}
+         */
+        function run (name, onFirst, onNext, done, direction = 'next') {
+            createDB(name, (db) => {
+                db.createObjectStore('store').createIndex('idx', 'tags', {multiEntry: true});
+            }, (db) => {
+                const tx = db.transaction('store', 'readwrite');
+                const store = tx.objectStore('store');
+                store.put({tags: ['a']}, 1);
+                store.put({tags: ['a']}, 2);
+                store.put({tags: ['b']}, 3);
+                tx.oncomplete = () => {
+                    const tx2 = db.transaction('store', 'readwrite');
+                    const store2 = tx2.objectStore('store');
+                    const req = store2.index('idx').openCursor(null, direction);
+                    let first = true;
+                    req.onsuccess = () => {
+                        const cursor = req.result;
+                        if (first) {
+                            first = false;
+                            onFirst(cursor, store2);
+                            return;
+                        }
+                        onNext(cursor);
+                    };
+                    tx2.oncomplete = () => {
+                        db.close(); done();
+                    };
+                };
+            });
+        }
+
+        /**
+         * @param {string} name
+         * @param {(cursor: IDBCursorWithValue) => void} onFirst
+         * @param {Array<[string, number]>} expected
+         * @param {() => void} done
+         * @param {IDBCursorDirection} [direction]
+         * @returns {void}
+         */
+        function expectSeen (name, onFirst, expected, done, direction) {
+            const seen = [];
+            let first = true;
+            run(name, (cursor, store) => {
+                seen.push([cursor.key, cursor.primaryKey]);
+                first = false;
+                store.delete(99); // Invalidates the cursor's prefetched rows
+                onFirst(cursor);
+            }, (cursor) => {
+                if (cursor) {
+                    seen.push([cursor.key, cursor.primaryKey]);
+                    cursor.continue();
+                    return;
+                }
+                expect(first).to.equal(false);
+                expect(seen).to.deep.equal(expected);
+            }, done, direction);
+        }
+
+        it('resumes after the current record on `continue()`', function (done) {
+            expectSeen('contPK-requery0', (cursor) => cursor.continue(),
+                [['a', 1], ['a', 2], ['b', 3]], done);
+        });
+
+        it('applies `key` to the requery on `continue(key)`', function (done) {
+            expectSeen('contPK-requery2', (cursor) => cursor.continue('b'),
+                [['a', 1], ['b', 3]], done);
+        });
+
+        it('applies `key` and `primaryKey` to the requery', function (done) {
+            expectSeen('contPK-requery1', (cursor) => cursor.continuePrimaryKey('a', 2),
+                [['a', 1], ['a', 2], ['b', 3]], done);
+        });
+
+        it('resumes after the current record on `continue()` for a `prev` cursor', function (done) {
+            expectSeen('contPK-requery4', (cursor) => cursor.continue(),
+                [['b', 3], ['a', 2], ['a', 1]], done, 'prev');
+        });
+
+        it('applies `key` to the requery on `continue(key)` for a `prev` cursor', function (done) {
+            expectSeen('contPK-requery5', (cursor) => cursor.continue('a'),
+                [['b', 3], ['a', 2], ['a', 1]], done, 'prev');
+        });
+
+        it('applies `primaryKey` to the requery for a `prev` cursor', function (done) {
+            expectSeen('contPK-requery6', (cursor) => cursor.continuePrimaryKey('a', 1),
+                [['b', 3], ['a', 1]], done, 'prev');
+        });
+
+        it('skips repeated keys on the requery of a `nextunique` cursor', function (done) {
+            expectSeen('contPK-requery7', (cursor) => cursor.continue(),
+                [['a', 1], ['b', 3]], done, 'nextunique');
+        });
+
+        it('skips repeated keys on the requery of a `prevunique` cursor', function (done) {
+            expectSeen('contPK-requery8', (cursor) => cursor.continue(),
+                [['b', 3], ['a', 1]], done, 'prevunique');
+        });
+
+        it('ends the cursor when the requery finds no rows', function (done) {
+            run('contPK-requery3', (cursor, store) => {
+                store.clear();
+                cursor.continue();
+            }, (cursor) => {
+                expect(cursor).to.be.null;
+            }, done);
+        });
+    });
 });
