@@ -8,6 +8,9 @@
 - fix: `cursor.delete()` and `cursor.update()` act on the cursor's current row by its stored primary key. Before, `delete()` deleted the first row in the cursor's range, and on a primary key that does not survive `Key.encode(Key.decode(key))`, `delete()` failed and `update()` threw a `DataError` (in-line keys) or added a second record (out-of-line keys) (@theblang)
 - fix: `cursor.delete()` on a row that is already gone now succeeds, per the spec, instead of erring
 - fix: multiEntry index cursors, `getAll`, `getAllKeys` and `getAllRecords` now return values ordered by index value across all records, not by record (they previously sorted only within each batch of rows). All rows of the index are now loaded at once
+- fix: (regression from the above change, unreleased) a multiEntry index cursor restarted from the beginning, returning records again, when a `put`, `delete` or `clear` on its store ran during iteration. It now resumes after its current position
+- fix: `continue(key)` and `continuePrimaryKey(key, primaryKey)` on a multiEntry index cursor now apply their target once the preloaded rows are invalidated by a write to the store. Before, the target `key` was ignored (it was compared against the stored array encoding, so it matched every row)
+- test: cover multiEntry cursor requery after cache invalidation, and transaction abort on SQL transaction failure
 
 ## 19.0.9
 

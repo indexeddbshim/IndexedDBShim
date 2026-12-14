@@ -797,7 +797,8 @@ IDBCursor.prototype.__continueFinish = function (key, primaryKey, advanceState) 
                 if (me.__advanceCount && me.__advanceCount >= 2 && k !== undefined) {
                     me.__advanceCount--;
                     me.__key = k;
-                    me.__primaryKey = primKey === undefined ? null : primKey;
+                    // `k` being defined means `__decode` also supplied the primary key
+                    me.__primaryKey = /** @type {import('./Key.js').Key} */ (primKey);
                     me.__setStoredPosition(rowItem);
                     me.__sourceOrEffectiveObjStoreDeleted();
                     // This is an internal continuation step within a single
