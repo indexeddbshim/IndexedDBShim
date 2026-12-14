@@ -1,6 +1,6 @@
 # CHANGES for indexeddbshim
 
-## ?
+## 19.0.10
 
 - fix: resume cursors, `getAll`, `getAllKeys`, and `getAllRecords` from the stored key and primary key of the last row. Before, a read repeated its last row up to its count (or never ended) on a key that does not survive `Key.encode(Key.decode(key))` (e.g., `1764688573.503`), ended early or repeated a row on keys that contain `^`, and skipped rows on a non-unique index that shared the key of the last row of a batch (@theblang)
 - fix: `advance(count)` with a `count` above 1 on a non-unique index cursor returned rows it should have skipped when rows shared an index key (@theblang)

@@ -1,6 +1,6 @@
 {
   "name": "indexeddbshim",
-  "version": "19.0.9",
+  "version": "19.0.10",
   "type": "module",
   "author": "Parashuram <code@nparashuram.com>",
   "contributors": [

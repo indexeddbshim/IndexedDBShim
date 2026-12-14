@@ -1,4 +1,4 @@
-/*! indexeddbshim - v19.0.9 - 12/14/2026 */
+/*! indexeddbshim - v19.0.10 - 12/14/2026 */
 
 'use strict';
 
@@ -12381,11 +12381,9 @@ IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, e
     return;
   }
   const quotedKeyColumnName = sqlQuote(me.__keyColumnName);
-  const quotedKey = sqlQuote('key');
 
   // Determine the ORDER BY direction based on the cursor.
   const direction = me.__sqlDirection;
-  const op = direction === 'ASC' ? '>' : '<';
 
   /**
    * Loads all the underlying rows at once (and, below, expands and sorts
@@ -12405,16 +12403,6 @@ IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, e
         sql.push('AND', quotedKeyColumnName, "LIKE ? ESCAPE '^'");
         sqlValues.push('%' + sqlLIKEEscape(/** @type {string} */me.__range.__lowerCached.slice(0, -1)) + '%');
       }
-    }
-    if (primaryKey !== undefined) {
-      sql.push('AND', quotedKey, op + '= ?');
-      // Key.convertValueToKey(primaryKey); // Already checked by `continuePrimaryKey`
-      sqlValues.push(escapeSQLiteStatement(/** @type {string} */encode$1(primaryKey)));
-    }
-    if (key !== undefined) {
-      sql.push('AND', quotedKeyColumnName, op + '= ?');
-      // Key.convertValueToKey(key); // Already checked by `continue` or `continuePrimaryKey`
-      sqlValues.push(escapeSQLiteStatement(/** @type {string} */encode$1(key)));
     }
     if (!me.__count) {
       // 1. Sort by key
@@ -12461,7 +12449,7 @@ IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, e
 
       // Everything was loaded, so nothing is left to query after this.
       me.__multiEntryExhausted = true;
-      const rows = [];
+      let rows = [];
       for (let i = 0; i < data.rows.length; i++) {
         const rowItem = /** @type {RowItemNonNull} */data.rows.item(i);
         const rowKey = decode$1(rowItem[me.__keyColumnName], true);
@@ -12479,6 +12467,38 @@ IDBCursor.prototype.__findMultiEntry = function (key, primaryKey, tx, success, e
           };
           rows.push(clone);
         }
+      }
+
+      // The stored column holds each record's whole array of values, so
+      //   neither the cursor's current position nor the `continue`/
+      //   `continuePrimaryKey` target can be applied in SQL; apply them
+      //   to the expanded entries instead.
+      const isPrev = me.direction.startsWith('prev');
+      const hasPosition = me.__key !== undefined && me.__key !== null;
+      if (hasPosition || key !== undefined) {
+        /**
+         * @param {import('./Key.js').Key} a
+         * @param {import('./Key.js').Key} b
+         * @returns {number} Positive if `a` is further along the cursor's direction
+         */
+        const cmpDir = (a, b) => (isPrev ? -1 : 1) * cmp(a, b);
+        rows = rows.filter(row => {
+          const k = /** @type {import('./Key.js').Key} */decode$1(row.matchingKey, true);
+          const pk = /** @type {import('./Key.js').Key} */decode$1(row.key);
+          if (hasPosition) {
+            const c = cmpDir(k, /** @type {import('./Key.js').Key} */me.__key);
+            if (c < 0 || c === 0 && (me.__unique || cmpDir(pk, /** @type {import('./Key.js').Key} */me.__primaryKey) <= 0)) {
+              return false;
+            }
+          }
+          if (key !== undefined) {
+            const c = cmpDir(k, key);
+            if (c < 0 || c === 0 && primaryKey !== undefined && cmpDir(pk, primaryKey) < 0) {
+              return false;
+            }
+          }
+          return true;
+        });
       }
       if (rows.length === 0) {
         if (CFG.DEBUG) {
@@ -12753,6 +12773,8 @@ IDBCursor.prototype.__continueFinish = function (key, primaryKey, advanceState) 
         if (me.__advanceCount && me.__advanceCount >= 2 && k !== undefined) {
           me.__advanceCount--;
           me.__key = k;
+          // `k` being defined means `__decode` also supplied the primary key
+          me.__primaryKey = /** @type {import('./Key.js').Key} */primKey;
           me.__setStoredPosition(rowItem);
           me.__sourceOrEffectiveObjStoreDeleted();
           // This is an internal continuation step within a single

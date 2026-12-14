@@ -1,4 +1,4 @@
-/*! indexeddbshim - v19.0.9 - 12/14/2026 */
+/*! indexeddbshim - v19.0.10 - 12/14/2026 */
 
 (function (factory) {
   typeof define === 'function' && define.amd ? define(factory) :
@@ -13227,11 +13227,9 @@
       return;
     }
     var quotedKeyColumnName = sqlQuote(me.__keyColumnName);
-    var quotedKey = sqlQuote('key');
 
     // Determine the ORDER BY direction based on the cursor.
     var direction = me.__sqlDirection;
-    var op = direction === 'ASC' ? '>' : '<';
 
     /**
      * Loads all the underlying rows at once (and, below, expands and sorts
@@ -13251,16 +13249,6 @@
           sql.push('AND', quotedKeyColumnName, "LIKE ? ESCAPE '^'");
           sqlValues.push('%' + sqlLIKEEscape(/** @type {string} */me.__range.__lowerCached.slice(0, -1)) + '%');
         }
-      }
-      if (primaryKey !== undefined) {
-        sql.push('AND', quotedKey, op + '= ?');
-        // Key.convertValueToKey(primaryKey); // Already checked by `continuePrimaryKey`
-        sqlValues.push(escapeSQLiteStatement(/** @type {string} */_encode(primaryKey)));
-      }
-      if (key !== undefined) {
-        sql.push('AND', quotedKeyColumnName, op + '= ?');
-        // Key.convertValueToKey(key); // Already checked by `continue` or `continuePrimaryKey`
-        sqlValues.push(escapeSQLiteStatement(/** @type {string} */_encode(key)));
       }
       if (!me.__count) {
         // 1. Sort by key
@@ -13332,6 +13320,40 @@
           } finally {
             _iterator.f();
           }
+        }
+
+        // The stored column holds each record's whole array of values, so
+        //   neither the cursor's current position nor the `continue`/
+        //   `continuePrimaryKey` target can be applied in SQL; apply them
+        //   to the expanded entries instead.
+        var isPrev = me.direction.startsWith('prev');
+        var hasPosition = me.__key !== undefined && me.__key !== null;
+        if (hasPosition || key !== undefined) {
+          /**
+           * @param {import('./Key.js').Key} a
+           * @param {import('./Key.js').Key} b
+           * @returns {number} Positive if `a` is further along the cursor's direction
+           */
+          var cmpDir = function cmpDir(a, b) {
+            return (isPrev ? -1 : 1) * cmp(a, b);
+          };
+          rows = rows.filter(function (row) {
+            var k = /** @type {import('./Key.js').Key} */_decode(row.matchingKey, true);
+            var pk = /** @type {import('./Key.js').Key} */_decode(row.key);
+            if (hasPosition) {
+              var c = cmpDir(k, /** @type {import('./Key.js').Key} */me.__key);
+              if (c < 0 || c === 0 && (me.__unique || cmpDir(pk, /** @type {import('./Key.js').Key} */me.__primaryKey) <= 0)) {
+                return false;
+              }
+            }
+            if (key !== undefined) {
+              var _c = cmpDir(k, key);
+              if (_c < 0 || _c === 0 && primaryKey !== undefined && cmpDir(pk, primaryKey) < 0) {
+                return false;
+              }
+            }
+            return true;
+          });
         }
         if (rows.length === 0) {
           if (CFG.DEBUG) {
@@ -13606,6 +13628,8 @@
           if (me.__advanceCount && me.__advanceCount >= 2 && k !== undefined) {
             me.__advanceCount--;
             me.__key = k;
+            // `k` being defined means `__decode` also supplied the primary key
+            me.__primaryKey = /** @type {import('./Key.js').Key} */primKey;
             me.__setStoredPosition(rowItem);
             me.__sourceOrEffectiveObjStoreDeleted();
             // This is an internal continuation step within a single
